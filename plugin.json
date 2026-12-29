@@ -1,0 +1,16 @@
+﻿{
+    "name":  "pc-doctor",
+    "displayName":  "PC Doctor — Глубокий аудит и безопасная настройка Windows",
+    "version":  "1.1.0",
+    "description":  "Глубокий двухфазный аудит и безопасная оптимизация Windows 10/11 ПК и ноутбуков по команде /pc-tune: 4 параллельных субагента, 9 MCP-инструментов (Event Log, PnP, ATA+NVMe SMART, батарея/S0ix/AC-DC, DPC, Hybrid GPU/OLED/HDR/ClearType, бенчмарк до/после), гейт инвариантов, бэкапы и автооткат.",
+    "logo":  "assets/logo.svg",
+    "suggestedPrompts":  [
+                             "/pc-tune",
+                             "/pc-tune quick",
+                             "/pc-tune bench"
+                         ],
+    "author":  {
+                   "name":  "BlackPure"
+               },
+    "repository":  "https://github.com/BlackPure/pc-doctor"
+}

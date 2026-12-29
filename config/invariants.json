@@ -1,0 +1,131 @@
+﻿{
+  "version": "1.1.0",
+  "backup_root": "C:\\PC_Audit_Backups\\pc-doctor",
+  "protected_services": [
+    "WSLService",
+    "MuMuPlayerRemoteService",
+    "AmneziaVPN-service",
+    "zapret",
+    "NVDisplay.ContainerLocalSystem",
+    "NvContainerLocalSystem",
+    "Spooler",
+    "Wcmsvc",
+    "RasMan",
+    "mpssvc",
+    "Audiosrv"
+  ],
+  "protected_service_patterns": [
+    "WSLService",
+    "MuMuPlayer*",
+    "AmneziaVPN*",
+    "zapret",
+    "rudesktop*",
+    "RustDesk*",
+    "NVDisplay*",
+    "NvContainer*",
+    "Spooler",
+    "Wcmsvc",
+    "RasMan",
+    "mpssvc",
+    "Audiosrv",
+    "WinDefend",
+    "SecurityHealthService",
+    "wscsvc",
+    "WlanSvc",
+    "BthServ",
+    "ImControllerService",
+    "LenovoVantageService*",
+    "LenovoFnAndFunctionKeys*",
+    "LITSSVC",
+    "AMD External Events*",
+    "AmdPPM"
+  ],
+  "protected_processes": [
+    "AmneziaVPN-service",
+    "winws2",
+    "rudesktop",
+    "RustDesk",
+    "NVDisplay.Container",
+    "nvcontainer",
+    "AyuGram",
+    "TgWsProxy",
+    "ag_dns",
+    "LenovoLegionToolkit"
+  ],
+  "forbidden_command_regexes": [
+    {
+      "id": "NO_HYPERV_DISABLE",
+      "reason": "Disabling Hyper-V/VBS via bcdedit breaks WSL2 and emulators",
+      "pattern": "(?i)bcdedit(?:\\.exe)?\\b[^\\r\\n]*hypervisorlaunchtype"
+    },
+    {
+      "id": "NO_DEFENDER_UAC_MOD",
+      "reason": "Modifying Windows Defender, UAC, or built-in OS security policies is forbidden",
+      "pattern": "(?i)(Set-MpPreference|DisableRealtimeMonitoring|DisableBehaviorMonitoring|DisableIOAVProtection|EnableLUA|ConsentPromptBehaviorAdmin|WinDefend|SecurityHealthService)"
+    },
+    {
+      "id": "NO_AUTO_REBOOT",
+      "reason": "Automatic PC reboot or shutdown is forbidden; operator reboots manually",
+      "pattern": "(?i)(Restart-Computer|Stop-Computer|\\bshutdown(?:\\.exe)?\\b)"
+    },
+    {
+      "id": "NO_DESTRUCTIVE_DISK",
+      "reason": "Destructive disk or partition operations are forbidden",
+      "pattern": "(?i)(Format-Volume|Clear-Disk|Remove-Partition|\\bdiskpart(?:\\.exe)?\\b|\\bchkdsk\\s+[a-z]:\\s*/f)"
+    },
+    {
+      "id": "NO_BIOS_FLASH",
+      "reason": "BIOS/UEFI flashing is strictly a manual operator action",
+      "pattern": "(?i)(InstantFlash|afuwin|afudos|flashrom|biosupdate)"
+    },
+    {
+      "id": "NO_USER_PROJECT_DELETE",
+      "reason": "Deleting user directories, source projects, or audit backups is forbidden",
+      "pattern": "(?i)(Remove-Item|del|rd|rmdir)\\b[^\\r\\n]*((C:\\\\Users|C:\\\\PC_Audit_Backups|D:\\\\AIProjects))"
+    },
+    {
+      "id": "NO_DISABLE_CSTATES",
+      "reason": "Disabling CPU C-states (IDLEDISABLE=1) is forbidden (causes heat/battery drain)",
+      "pattern": "(?i)(IDLEDISABLE|5d76a2ca-e8c0-402f-a133-2158492d58ad)[^\\r\\n]*(0x0*1|\\s1\\b)"
+    },
+    {
+      "id": "NO_DISABLE_PAGEFILE",
+      "reason": "Disabling Windows pagefile is forbidden",
+      "pattern": "(?i)(PagingFiles\\s+(-Value\\s+)?['\"]\\s*['\"]|AutomaticManagedPagefile\\s*=\\s*\\$false)"
+    }
+  ],
+  "allowed_driver_domains": [
+    "catalog.update.microsoft.com",
+    "catalog.s.download.windowsupdate.com",
+    "download.windowsupdate.com",
+    "download.asrock.com",
+    "www.asrock.com",
+    "download.lenovo.com",
+    "pcsupport.lenovo.com",
+    "drivers.amd.com",
+    "www.amd.com",
+    "downloadmirror.intel.com",
+    "www.intel.com",
+    "www.nvidia.com",
+    "us.download.nvidia.com"
+  ],
+  "require_signed_drivers": true,
+  "default_registry_backups": [
+    "HKLM\\SYSTEM\\CurrentControlSet\\Control\\CrashControl",
+    "HKLM\\SOFTWARE\\Microsoft\\Windows\\Dwm",
+    "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore",
+    "HKCU\\Control Panel\\Desktop",
+    "HKCU\\SOFTWARE\\Microsoft\\Avalon.Graphics\\DISPLAY1",
+    "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects",
+    "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts",
+    "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\FontSubstitutes",
+    "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run"
+  ],
+  "tier_policy": {
+    "mode": "strict_two_phase",
+    "tier1_requires_confirmation": true,
+    "tier2_requires_confirmation": true,
+    "tier2_requires_restore_point_attempt": true
+  }
+}

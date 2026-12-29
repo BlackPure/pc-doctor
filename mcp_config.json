@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "pc-doctor-mcp": {
+      "command": "python",
+      "args": [
+        "${PLUGIN_ROOT}/scripts/pc_doctor_mcp.py"
+      ]
+    }
+  }
+}
