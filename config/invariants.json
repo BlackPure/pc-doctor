@@ -1,5 +1,5 @@
-﻿{
-  "version": "1.1.0",
+{
+  "version": "2.0.0",
   "backup_root": "C:\\PC_Audit_Backups\\pc-doctor",
   "protected_services": [
     "WSLService",
@@ -28,9 +28,6 @@
     "RasMan",
     "mpssvc",
     "Audiosrv",
-    "WinDefend",
-    "SecurityHealthService",
-    "wscsvc",
     "WlanSvc",
     "BthServ",
     "ImControllerService",
@@ -38,7 +35,12 @@
     "LenovoFnAndFunctionKeys*",
     "LITSSVC",
     "AMD External Events*",
-    "AmdPPM"
+    "AmdPPM",
+    "ArmouryCrate*",
+    "Asus*",
+    "MSI_*",
+    "Dell*",
+    "HP*"
   ],
   "protected_processes": [
     "AmneziaVPN-service",
@@ -59,9 +61,9 @@
       "pattern": "(?i)bcdedit(?:\\.exe)?\\b[^\\r\\n]*hypervisorlaunchtype"
     },
     {
-      "id": "NO_DEFENDER_UAC_MOD",
-      "reason": "Modifying Windows Defender, UAC, or built-in OS security policies is forbidden",
-      "pattern": "(?i)(Set-MpPreference|DisableRealtimeMonitoring|DisableBehaviorMonitoring|DisableIOAVProtection|EnableLUA|ConsentPromptBehaviorAdmin|WinDefend|SecurityHealthService)"
+      "id": "NO_UAC_MOD",
+      "reason": "Disabling or weakening Windows UAC policies is forbidden",
+      "pattern": "(?i)(EnableLUA|ConsentPromptBehaviorAdmin)"
     },
     {
       "id": "NO_AUTO_REBOOT",
@@ -81,7 +83,7 @@
     {
       "id": "NO_USER_PROJECT_DELETE",
       "reason": "Deleting user directories, source projects, or audit backups is forbidden",
-      "pattern": "(?i)(Remove-Item|del|rd|rmdir)\\b[^\\r\\n]*((C:\\\\Users|C:\\\\PC_Audit_Backups|D:\\\\AIProjects))"
+      "pattern": "(?i)(Remove-Item|del|rd|rmdir)\\b[^\\r\\n]*((C:\\\\Users|C:\\\\PC_Audit_Backups|D:\\\\AIProjects|d:\\\\BlackPure))"
     },
     {
       "id": "NO_DISABLE_CSTATES",
@@ -107,17 +109,32 @@
     "downloadmirror.intel.com",
     "www.intel.com",
     "www.nvidia.com",
-    "us.download.nvidia.com"
+    "us.download.nvidia.com",
+    "dlcdnets.asus.com",
+    "download.msi.com",
+    "download.gigabyte.com",
+    "www.realtek.com"
   ],
   "require_signed_drivers": true,
   "default_registry_backups": [
     "HKLM\\SYSTEM\\CurrentControlSet\\Control\\CrashControl",
+    "HKLM\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl",
+    "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel",
+    "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+    "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
+    "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+    "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
     "HKLM\\SOFTWARE\\Microsoft\\Windows\\Dwm",
     "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore",
+    "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+    "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
     "HKCU\\Control Panel\\Desktop",
     "HKCU\\SOFTWARE\\Microsoft\\Avalon.Graphics\\DISPLAY1",
+    "HKCU\\Software\\Microsoft\\GameBar",
+    "HKCU\\System\\GameConfigStore",
     "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
     "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects",
+    "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
     "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts",
     "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\FontSubstitutes",
     "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run"

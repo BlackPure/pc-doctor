@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-test suite for pc-doctor: runs all unit tests + live read-only smoke test of all 6 read-only MCP tools."""
+"""Self-test suite for pc-doctor v2.0: runs all unit/AST/catalog tests + live read-only smoke test of all 9 read-only MCP tools."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from pc_doctor_mcp import dispatch_tool
 
 
 def main() -> int:
-    print("=== 1. UNIT & ISOLATED GATE TESTS ===")
+    print("=== 1. UNIT, CATALOG AST & ISOLATED GATE TESTS ===")
     loader = unittest.TestLoader()
     suite = loader.discover(start_dir=str(PLUGIN_ROOT / "tests"), pattern="test_*.py")
     runner = unittest.TextTestRunner(verbosity=2)
@@ -26,7 +26,7 @@ def main() -> int:
         print("SELFTEST_FAIL: unit tests failed")
         return 1
 
-    print("\n=== 2. LIVE READ-ONLY MCP TOOLS SMOKE TEST (0 OS CHANGES) ===")
+    print("\n=== 2. LIVE READ-ONLY MCP TOOLS SMOKE TEST (9 TOOLS, 0 OS CHANGES) ===")
     smoke_calls = [
         ("pc_inventory", {}),
         ("pc_events_services", {"days": 7, "max_groups": 5, "include_dism": True}),
@@ -42,9 +42,11 @@ def main() -> int:
         ),
         ("pc_visual_audit", {"dwm_sample_sec": 2}),
         ("pc_invariants_check", {"strict_service_presence": False}),
+        ("pc_tweak_audit", {"include_already_applied": False}),
+        ("pc_driver_advisor", {"online_lookup": True, "stale_years": 3, "max_lookups": 2}),
+        ("pc_stress_profile", {"duration_sec": 4, "include_ssd_test": True}),
     ]
 
-    summary: dict[str, dict] = {}
     all_ok = True
     for tool_name, args in smoke_calls:
         res = dispatch_tool(tool_name, args)
@@ -97,15 +99,41 @@ def main() -> int:
                 "oled_dark": (res.get("oled_care") or {}).get("apps_dark_mode"),
                 "dwm_cpu_avg_pct": (res.get("dwm_live_sample") or {}).get("dwm_cpu_avg_pct"),
             }
-        else:
+        elif tool_name == "pc_invariants_check":
             info = {
                 "ok": ok,
                 "failures": res.get("failures", []),
                 "protected_present": len(res.get("live_invariants", {}).get("protected_services_present", [])),
                 "protected_disabled": res.get("live_invariants", {}).get("protected_services_disabled", []),
             }
-        summary[tool_name] = info
-        print(f"  [{ 'OK' if ok else 'FAIL' }] {tool_name}: {json.dumps(info, ensure_ascii=False)}")
+        elif tool_name == "pc_tweak_audit":
+            info = {
+                "ok": ok,
+                "profile": res.get("system_profile", {}),
+                "summary": res.get("summary", {}),
+                "myths_detected": [m.get("id") for m in res.get("harmful_or_myth_detected", [])],
+            }
+        elif tool_name == "pc_driver_advisor":
+            info = {
+                "ok": ok,
+                "os_target": res.get("os_target"),
+                "summary": res.get("summary", {}),
+                "infra_blockers": res.get("infra_blockers", []),
+            }
+        else:
+            v = res.get("verdict", {})
+            info = {
+                "ok": ok,
+                "elapsed_sec": res.get("elapsed_sec"),
+                "cpu_workers": res.get("cpu_load_workers"),
+                "cpu_batches_s": res.get("cpu_throughput_batches_per_sec"),
+                "ssd_stress": res.get("ssd_stress"),
+                "gpu_pcie_bottleneck": v.get("gpu_pcie_bottleneck_detected"),
+                "cpu_throttling": v.get("cpu_throttling_detected"),
+                "dpc_spike": v.get("dpc_latency_spike_detected"),
+                "findings_count": len(v.get("findings", [])),
+            }
+        print(f"  [{'OK' if ok else 'FAIL'}] {tool_name}: {json.dumps(info, ensure_ascii=False)}")
 
     if not all_ok:
         print("SELFTEST_FAIL: one or more live read-only tools returned ok=False")

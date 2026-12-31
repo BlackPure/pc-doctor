@@ -1,55 +1,56 @@
-﻿# PC Doctor (`pc-doctor`)
+# PC Doctor (`pc-doctor` v2.0.0)
 
-Локальный плагин Antigravity для глубокого двухфазного аудита, детерминированного бенчмаркинга и безопасной оптимизации Windows ПК.
+Универсальный плагин Antigravity для глубокой двухфазной диагностики, анти-миф аудита, подбора официальных WHQL-драйверов, нагрузочного стресс-профилирования и безопасной оптимизации **любого Windows 10/11 ПК или ноутбука** (Intel/AMD, NVIDIA/AMD/Intel GPU, SATA/NVMe, LCD/OLED).
 
-## Команды
+## Что нового в v2.0.0
 
-| Команда | Режим | Что делает |
-|---|---|---|
-| `/pc-tune` | **Полный 2-фазный аудит** | Параллельно запускает 4 read-only субагента (Ядро/Службы, Железо/Драйверы/SMART, Производительность/Бенчмарк, Графика/UI/Скриншот), коррелирует корневые причины, делит план на Tier-1 и Tier-2 и **останавливается** до явного подтверждения оператора. |
-| `/pc-tune quick` | **Быстрый срез** | Паспорт ПК, проверка инвариантов (`pc_invariants_check`) и короткий срез производительности + бенчмарк без изменений в ОС. |
-| `/pc-tune apply <IDs>` | **Фаза 2 (применение)** | Выполняет только утверждённые оператором пункты: создаёт `.reg`-бэкапы и точку восстановления (`pc_backup_snapshot`), проверяет AST PowerShell 5.1 и защищённые инварианты, применяет пошагово с автооткатом при любом сбое. |
-| `/pc-tune rollback <backup_id>` | **Откат** | Откатывает конкретный шаг или весь снимок (`rollback.ps1` + `.reg`-импорт + `revert_ps` в обратном порядке). |
-| `/pc-tune bench` | **Бенчмарк до/после** | Запускает детерминированный замер CPU SHA-256, Timer Jitter (`p50/p95/max`), SSD 4K I/O и сравнивает с базовым снимком. |
+- **Универсальная база из 10 реальных источников (`config/tweak_catalog.json`, 54+ записей):** синтез проверенных настроек и очистка от плацебо из `AtlasOS`, `ReviOS`, `Chris Titus Tech WinUtil`, `Win11Debloat`, `RyTuneX`, `ET-Optimizer`, `Hellzerg Windows Optimizer`, `BoosterX`, `PC_Opt_Evolution` и технических гайдов (`Jinshi`, `Tech YES City`, `Xilly`).
+- **Анти-миф детектор (`MYTH-01..MYTH-10`):** активно находит на ПК вредные или ложные твики из сторонних «FPS-паков» (`bcdedit useplatformclock=Yes`, `disabledynamictick=Yes`, `tscsyncpolicy=Enhanced`, отключённые CPU C-States `IDLEDISABLE=1`, отключённый TCP Auto-Tuning, `CrashDumpEnabled=0`, `SystemResponsiveness=0`, слепо отключённый `OverlayTestMode=5` при высоком DWM, отключённая `MemoryCompression`, подменённый `Segoe UI`) и предлагает их безопасное лечение.
+- **Автоадаптация под любое железо (`/pc-tune setup`):** автоматически различает `Desktop` vs `Laptop` (не ломает S0ix, батарею, C-states и OEM-утилиты ноутбуков), `Windows 10` vs `Windows 11`, объём RAM (`>=16 GB`), число ядер и вендора GPU (`NVIDIA`/`AMD`/`Intel`).
+- **Универсальный WHQL Driver Advisor (`pc_driver_advisor` / `/pc-tune drivers`):** находит устройства с `ErrCode 28` и устаревшие (>3 лет) драйверы, ищет официальные WHQL `.cab` в Microsoft Update Catalog по `HardwareID`, проверяет доменный белый список и формирует шаблон установки с обязательной проверкой `Get-AuthenticodeSignature -> Valid`.
+- **Контролируемый нагрузочный стресс-профилировщик (`pc_stress_profile` / `/pc-tune stress`):** короткий (4–30 с) безопасный read-only тест многопоточной нагрузки CPU + 64 МБ последовательный и 4K `fsync` тест SSD + живой мониторинг `% Processor Performance`, `% DPC Time`, `% Interrupt Time` и реальных линий/поколения PCIe и температур GPU под нагрузкой.
 
-## Архитектура безопасности (Tier-1 / Tier-2 + Hard Gates)
+## Команды `/pc-tune`
 
-1. **Строгий двухфазный режим:** в Фазе 1 в ОС вносится ровно `0` изменений.
-2. **Физический замок `pc_apply_plan`:** инструмент отклоняет выполнение без одновременного наличия:
-   - `confirmed: true` (после явного одобрения оператора);
-   - валидного `backup_id` из `pc_backup_snapshot` (с существующим `manifest.json`);
-   - прохождения статической проверки безопасности (`config/invariants.json`) и AST-парсера Windows PowerShell 5.1 на всех `apply_ps` и `revert_ps`.
-3. **Неприкасаемые инварианты (`config/invariants.json`):** защищённые службы (`WSLService`, `MuMuPlayer*`, `AmneziaVPN*`, `zapret`, `NVDisplay*`, `NvContainer*`, `Spooler`, `Wcmsvc`, `RasMan`, `mpssvc`, `Audiosrv`), файл подкачки, C-states (`IDLEDISABLE=0`), Hyper-V/VBS, Windows Defender, UAC, BIOS и запрет автоматической перезагрузки ПК.
-4. **Автооткат:** после каждого шага запускается `pc_invariants_check`; при ошибке выполнения или нарушении инварианта шаг немедленно откатывается через свой `revert_ps`, а оставшиеся шаги останавливаются.
+| Команда | Назначение | Изменения ОС |
+| :--- | :--- | :--- |
+| `/pc-tune` | Полный 6-доменный аудит + 4 параллельных субагента + каталог твиков + WHQL-советник | **0 (Read-Only)** |
+| `/pc-tune setup` | Универсальный режим «Любой ПК под ключ» (включая стресс-профиль и готовый план) | **0 (Read-Only)** |
+| `/pc-tune tweaks [category]` | Сверка с 10-источниковым каталогом твиков и детектором вредных мифов | **0 (Read-Only)** |
+| `/pc-tune stress [sec]` | Контролируемый нагрузочный тест CPU / SSD 4K fsync / DPC / GPU PCIe | **0 (Read-Only)** |
+| `/pc-tune drivers` | Поиск отсутствующих/устаревших драйверов и официальных WHQL-пакетов | **0 (Read-Only)** |
+| `/pc-tune quick` | Быстрый срез (паспорт, инварианты, твик-скор, микро-бенчмарк) | **0 (Read-Only)** |
+| `/pc-tune bench [label] [compare]` | Детерминированный микро-бенчмарк CPU / Timer Jitter / SSD 4K (до/после) | **0 (Read-Only)** |
+| `/pc-tune apply <IDs>` | Фаза 2: бэкап + AST/safety гейт + пошаговое применение + автооткат при сбое | **Только подтверждённые ID** |
+| `/pc-tune rollback <backup_id>` | Откат отдельного шага или всего снимка (LIFO + `.reg`) | **Восстановление** |
 
-## Хранилище бэкапов и бенчмарков
+## 12 MCP-инструментов (`pc-doctor-mcp` v2.0.0)
 
-- Бэкапы и автономные скрипты отката: `C:\PC_Audit_Backups\pc-doctor\<backup_id>\` (`manifest.json`, `*.reg`, `rollback.ps1`).
-- Бенчмарки до/после: `C:\PC_Audit_Backups\pc-doctor\benchmarks\<label>.json`.
-- Ручной откат из PowerShell 5.1 (если нужно откатиться вне агента):
-  ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File "C:\PC_Audit_Backups\pc-doctor\<backup_id>\rollback.ps1"
-  ```
+**Read-Only (9):**
+1. `pc_inventory` — паспорт ОС, CPU, DDR4/DDR5, материнская плата/BIOS, iGPU+dGPU, батарея/износ, диски, схема питания.
+2. `pc_events_services` — Event Logs (14 дней), BSOD/Kernel-Power 41, дампы, `Auto/Stopped` службы, SCM, `DISM /CheckHealth`, WMI, WinRE, задачи планировщика.
+3. `pc_hardware_smart` — PnP-ошибки, сырой 12-байтовый ATA SMART + нативный NVMe `StorageReliabilityCounter`, TRIM, NIC/Audio/USB, `nvidia-smi` PCIe/ReBAR.
+4. `pc_perf_bench` — скрытые параметры `powercfg /qh` (`AC`/`DC`, `S0ix`/`S3`), VBS, pagefile, счётчики DPC/Interrupt/Disk, автозагрузка и детерминированный микро-бенчмарк до/после.
+5. `pc_visual_audit` — мониторы (`EnumDisplaySettings` тек. vs макс. Гц), DPI, ClearType/Avalon, `Segoe UI`, VisualFX, HAGS/MPO, HDR/ICC, OLED Dark Mode, живой замер `dwm.exe`.
+6. `pc_invariants_check` — проверка живых инвариантов ОС + статический фильтр безопасности + парсер AST Windows PowerShell 5.1.
+7. `pc_tweak_audit` — сверка ПК с `config/tweak_catalog.json` (10 источников, Tier-1/Tier-2, анти-миф детектор).
+8. `pc_driver_advisor` — сканирование проблемных/устаревших PnP-устройств и подбор официальных WHQL `.cab` в Microsoft Update Catalog.
+9. `pc_stress_profile` — контролируемый 4–30 с нагрузочный профиль CPU / SSD flush / DPC / GPU PCIe.
 
-## MCP-сервер `pc-doctor-mcp` (9 инструментов)
+**Контролируемая Фаза 2 (3):**
+10. `pc_backup_snapshot` — экспорт веток реестра в `.reg`, попытка `Checkpoint-Computer`, `manifest.json` и автономный `rollback.ps1`.
+11. `pc_apply_plan` — физическая блокировка без `confirmed=true` и валидного `backup_id`, проверка AST + инвариантов перед/после каждого шага и мгновенный автооткат при сбое.
+12. `pc_rollback` — откат одного шага или полного снимка.
 
-- Read-only: `pc_inventory`, `pc_events_services`, `pc_hardware_smart`, `pc_perf_bench`, `pc_visual_audit`, `pc_invariants_check`.
-- Управляемые (Фаза 2): `pc_backup_snapshot`, `pc_apply_plan`, `pc_rollback`.
+## Установка на любой Windows ПК
 
-## Перенос на другой ПК / ноутбук (Windows 10/11, AMD/Intel, RTX, NVMe, OLED)
-
-Плагин полностью портативен (использует только стандартную библиотеку Python 3.10+ через команду `python` в `mcp_config.json` без pip-зависимостей):
-1. Скопируй каталог `%USERPROFILE%\.gemini\config\plugins\pc-doctor\` в `%USERPROFILE%\.gemini\config\plugins\pc-doctor\` на новом ПК.
-2. Убедись, что `python --version` доступен в PATH (`Python 3.10+`).
-3. Запусти самопроверку:
+1. Установите Python 3.10+ (в PATH как `python`) и Antigravity.
+2. Скопируйте репозиторий в `%USERPROFILE%\.gemini\config\plugins\pc-doctor\`:
+   ```powershell
+   git clone https://github.com/BlackPure/pc-doctor.git "$env:USERPROFILE\.gemini\config\plugins\pc-doctor"
+   ```
+3. Проверьте целостность (0 изменений ОС):
    ```powershell
    python "$env:USERPROFILE\.gemini\config\plugins\pc-doctor\scripts\selftest.py"
    ```
-4. Поддерживаются ноутбуки с гибридной графикой (iGPU + RTX Optimus/MUX), DDR5, нативный NVMe SMART, Modern Standby (S0ix), AC/DC профили, Windows 11 HDR/ACM/VRR, OLED-индикаторы и защита OEM-служб (Lenovo Vantage/Legion Toolkit, AMD External Events, NVIDIA).
-
-## Проверка и тесты
-
-```powershell
-python -m unittest discover -s "$env:USERPROFILE\.gemini\config\plugins\pc-doctor\tests" -v
-python "$env:USERPROFILE\.gemini\config\plugins\pc-doctor\scripts\selftest.py"
-```
+4. Перезапустите Antigravity (или обновите плагины) и введите `/pc-tune` или `/pc-tune setup`.

@@ -1,16 +1,15 @@
-﻿{
-    "name":  "pc-doctor",
-    "displayName":  "PC Doctor — Глубокий аудит и безопасная настройка Windows",
-    "version":  "1.1.0",
-    "description":  "Глубокий двухфазный аудит и безопасная оптимизация Windows 10/11 ПК и ноутбуков по команде /pc-tune: 4 параллельных субагента, 9 MCP-инструментов (Event Log, PnP, ATA+NVMe SMART, батарея/S0ix/AC-DC, DPC, Hybrid GPU/OLED/HDR/ClearType, бенчмарк до/после), гейт инвариантов, бэкапы и автооткат.",
-    "logo":  "assets/logo.svg",
-    "suggestedPrompts":  [
-                             "/pc-tune",
-                             "/pc-tune quick",
-                             "/pc-tune bench"
-                         ],
-    "author":  {
-                   "name":  "BlackPure"
-               },
-    "repository":  "https://github.com/BlackPure/pc-doctor"
+{
+  "name": "pc-doctor",
+  "displayName": "PC Doctor v2 — Универсальный аудит, анти-миф база и безопасная настройка Windows",
+  "version": "2.0.0",
+  "description": "Двухфазный аудит и безопасная оптимизация любого Windows 10/11 ПК или ноутбука по /pc-tune: 4 параллельных субагента, 12 MCP-инструментов, универсальный каталог из 54+ проверенных твиков и 10 анти-миф детекторов (AtlasOS, ReviOS, WinUtil, Win11Debloat, RyTuneX, ET-Optimizer, Optimizer, BoosterX, PC_Opt_Evolution), WHQL-советник драйверов, нагрузочный стресс-профилировщик, бэкапы и автооткат.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/pc-tune",
+    "/pc-tune setup",
+    "/pc-tune stress"
+  ],
+  "author": {
+    "name": "BlackPure"
+  }
 }

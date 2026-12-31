@@ -1,0 +1,1330 @@
+{
+  "version": "2.0.0",
+  "description": "Evidence-based universal Windows 10/11 optimization and anti-myth catalog synthesized from AtlasOS, ReviOS, Chris Titus WinUtil, Win11Debloat, RyTuneX, ET-Optimizer, Hellzerg Optimizer, BoosterX, PC_Opt_Evolution, and technical guides.",
+  "sources": [
+    "AtlasOS",
+    "ReviOS",
+    "WinUtil",
+    "Win11Debloat",
+    "RyTuneX",
+    "ET-Optimizer",
+    "HellzergOptimizer",
+    "BoosterX",
+    "PC_Opt_Evolution",
+    "Jinshi",
+    "TechYESCity",
+    "Xilly"
+  ],
+  "tweaks": [
+    {
+      "id": "KRN-01",
+      "name": "Multi-Core Kernel Timer Distribution (DistributeTimers = 1)",
+      "category": "kernel_scheduler",
+      "tier": "tier1",
+      "requires_reboot": true,
+      "sources": ["PC_Opt_Evolution", "AtlasOS", "BoosterX"],
+      "applies_to": {"os": "any", "form_factor": "any", "min_cpu_cores": 4},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel",
+        "name": "DistributeTimers",
+        "expected": 1
+      },
+      "apply_ps": "New-Item -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel' -Name DistributeTimers -Value 1 -Type DWord",
+      "revert_ps": "Remove-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel' -Name DistributeTimers -ErrorAction SilentlyContinue",
+      "verify_ps": "(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel' -Name DistributeTimers -ErrorAction SilentlyContinue).DistributeTimers",
+      "evidence": "Spreads kernel timer expiration DPCs across cores instead of piling onto CPU0, lowering DPC latency spikes on 4+ core CPUs.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "KRN-02",
+      "name": "Foreground Quantum Priority (Win32PrioritySeparation = 0x26 / 38)",
+      "category": "kernel_scheduler",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["ReviOS", "AtlasOS", "PC_Opt_Evolution", "RyTuneX", "BoosterX"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\PriorityControl",
+        "name": "Win32PrioritySeparation",
+        "expected_in": [38, 36, 40]
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl' -Name Win32PrioritySeparation -Value 38 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl' -Name Win32PrioritySeparation -Value 2 -Type DWord",
+      "verify_ps": "(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl' -Name Win32PrioritySeparation).Win32PrioritySeparation",
+      "evidence": "Short variable quantum with 3:1 foreground boost (0x26) improves UI responsiveness and frame-time consistency over background tasks.",
+      "tradeoff": "None for desktop/gaming; server workloads prefer long fixed quanta."
+    },
+    {
+      "id": "KRN-03",
+      "name": "Desktop Memory Allocation (LargeSystemCache = 0)",
+      "category": "kernel_scheduler",
+      "tier": "tier1",
+      "requires_reboot": true,
+      "sources": ["PC_Opt_Evolution", "AtlasOS", "ReviOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+        "name": "LargeSystemCache",
+        "expected": 0
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management' -Name LargeSystemCache -Value 0 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management' -Name LargeSystemCache -Value 0 -Type DWord",
+      "verify_ps": "(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management' -Name LargeSystemCache).LargeSystemCache",
+      "evidence": "LargeSystemCache=1 is a Windows File Server setting that steals working-set RAM from applications and games; 0 is optimal for desktop/laptop PCs.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "KRN-04",
+      "name": "Disable Windows Power Throttling (Desktop Only)",
+      "category": "kernel_scheduler",
+      "tier": "tier1",
+      "requires_reboot": true,
+      "sources": ["PC_Opt_Evolution", "AtlasOS", "BoosterX", "HellzergOptimizer"],
+      "applies_to": {"os": "any", "form_factor": "desktop"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
+        "name": "PowerThrottlingOff",
+        "expected": 1
+      },
+      "apply_ps": "New-Item -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling' -Name PowerThrottlingOff -Value 1 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling' -Name PowerThrottlingOff -Value 0 -Type DWord -ErrorAction SilentlyContinue",
+      "verify_ps": "(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling' -Name PowerThrottlingOff -ErrorAction SilentlyContinue).PowerThrottlingOff",
+      "evidence": "Prevents Windows QoS EcoQoS from downclocking background audio, overlays, and worker threads on AC-powered desktop PCs. Automatically skipped on laptops to preserve battery life and hybrid-core efficiency.",
+      "tradeoff": "Slightly higher idle power on desktops; never recommended globally on battery-powered laptops."
+    },
+    {
+      "id": "KRN-05",
+      "name": "Remove 24h System Restore Point Throttle (Frequency = 0)",
+      "category": "recovery_diagnostics",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["PC_Opt_Evolution", "WinUtil"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore",
+        "name": "SystemRestorePointCreationFrequency",
+        "expected": 0
+      },
+      "apply_ps": "New-Item -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore' -Name SystemRestorePointCreationFrequency -Value 0 -Type DWord",
+      "revert_ps": "Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore' -Name SystemRestorePointCreationFrequency -ErrorAction SilentlyContinue",
+      "verify_ps": "(Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore' -Name SystemRestorePointCreationFrequency -ErrorAction SilentlyContinue).SystemRestorePointCreationFrequency",
+      "evidence": "Allows Checkpoint-Computer to create fresh restore points before back-to-back driver or registry maintenance instead of skipping for 1440 minutes.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "KRN-06",
+      "name": "Enable Small Crash Minidumps (CrashDumpEnabled = 3)",
+      "category": "recovery_diagnostics",
+      "tier": "tier1",
+      "requires_reboot": true,
+      "sources": ["ReviOS", "RyTuneX", "PC_Opt_Evolution"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\CrashControl",
+        "name": "CrashDumpEnabled",
+        "expected_in": [2, 3, 7]
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl' -Name CrashDumpEnabled -Value 3 -Type DWord; if (-not (Test-Path 'C:\\Windows\\Minidump')) { New-Item -Path 'C:\\Windows\\Minidump' -ItemType Directory -Force | Out-Null }",
+      "revert_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl' -Name CrashDumpEnabled -Value 7 -Type DWord",
+      "verify_ps": "(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl' -Name CrashDumpEnabled).CrashDumpEnabled",
+      "evidence": "Ensures BSOD root-cause diagnostics are recorded (~256 KB minidumps) instead of losing crash telemetry when custom packs set CrashDumpEnabled=0.",
+      "tradeoff": "None (~256 KB per crash)."
+    },
+    {
+      "id": "KRN-07",
+      "name": "Diagnostic Policy Service (DPS) Enabled & Running",
+      "category": "recovery_diagnostics",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["PC_Opt_Evolution"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "svc_dps_ok",
+        "expected": true
+      },
+      "apply_ps": "Set-Service -Name DPS -StartupType Automatic; Start-Service -Name DPS -ErrorAction SilentlyContinue",
+      "revert_ps": "Set-Service -Name DPS -StartupType Manual",
+      "verify_ps": "Get-Service -Name DPS | Select-Object Name,Status,StartType",
+      "evidence": "Restores Windows Diagnostics-Performance telemetry and network/hardware self-diagnostics when disabled by aggressive debloaters.",
+      "tradeoff": "Minimal (<5 MB RAM)."
+    },
+    {
+      "id": "KRN-08",
+      "name": "Disable Windows Platform Binary Table (WPBT OEM Bloatware Injection)",
+      "category": "recovery_diagnostics",
+      "tier": "tier1",
+      "requires_reboot": true,
+      "sources": ["WinUtil", "RyTuneX"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager",
+        "name": "DisableWpbtExecution",
+        "expected": 1
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager' -Name DisableWpbtExecution -Value 1 -Type DWord",
+      "revert_ps": "Remove-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager' -Name DisableWpbtExecution -ErrorAction SilentlyContinue",
+      "verify_ps": "(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager' -Name DisableWpbtExecution -ErrorAction SilentlyContinue).DisableWpbtExecution",
+      "evidence": "Blocks UEFI firmware ACPI WPBT tables from silently dropping and executing vendor bloatware/installers on clean Windows boots (hardening recommended by WinUtil & RyTuneX).",
+      "tradeoff": "None (does not affect normal already-installed OEM drivers or Vantage/Toolkit)."
+    },
+    {
+      "id": "KRN-09",
+      "name": "Verbose BSoD Technical Parameters (DisplayParameters = 1)",
+      "category": "recovery_diagnostics",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\CrashControl",
+        "name": "DisplayParameters",
+        "expected": 1
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl' -Name DisplayParameters -Value 1 -Type DWord",
+      "revert_ps": "Remove-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl' -Name DisplayParameters -ErrorAction SilentlyContinue",
+      "verify_ps": "(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl' -Name DisplayParameters -ErrorAction SilentlyContinue).DisplayParameters",
+      "evidence": "Shows exact BugCheck hex stop parameters on crash screens for immediate forensic identification.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "PWR-01",
+      "name": "Fix Slow CPU P-State Polling Interval (AC PERFCHECK <= 30ms)",
+      "category": "cpu_power",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["PC_Opt_Evolution", "AtlasOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "power_perfcheck_ac_ms",
+        "op": "<=",
+        "expected": 30
+      },
+      "apply_ps": "powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR 4d2b0152-7d5c-498b-88e2-34345392a2c5 15; powercfg /setactive SCHEME_CURRENT",
+      "revert_ps": "powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR 4d2b0152-7d5c-498b-88e2-34345392a2c5 15; powercfg /setactive SCHEME_CURRENT",
+      "verify_ps": "powercfg /qh SCHEME_CURRENT SUB_PROCESSOR 4d2b0152-7d5c-498b-88e2-34345392a2c5",
+      "evidence": "Some custom power plans accidentally leave PERFCHECK at 5000ms, causing sluggish CPU frequency ramp-up under burst loads; 15ms restores responsive boost.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "PWR-02",
+      "name": "Unpark CPU Cores on AC Power (Desktop CPMINCORES = 100%)",
+      "category": "cpu_power",
+      "tier": "tier2",
+      "requires_reboot": false,
+      "sources": ["Jinshi", "PC_Opt_Evolution", "BoosterX", "AtlasOS"],
+      "applies_to": {"os": "any", "form_factor": "desktop"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "power_cpmincores_ac_pct",
+        "expected": 100
+      },
+      "apply_ps": "powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR 0cc5b647-c1df-4637-891a-dec35c318583 100; powercfg /setactive SCHEME_CURRENT",
+      "revert_ps": "powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR 0cc5b647-c1df-4637-891a-dec35c318583 5; powercfg /setactive SCHEME_CURRENT",
+      "verify_ps": "powercfg /qh SCHEME_CURRENT SUB_PROCESSOR 0cc5b647-c1df-4637-891a-dec35c318583",
+      "evidence": "Eliminates core unparking latency stutters on single-CCD desktop CPUs while keeping C-states (IDLEDISABLE=0) fully intact for thermal efficiency. Skipped on laptops (and caution on dual-CCD Ryzen 9 X3D where Windows Game Bar uses parking to keep games on the 3D V-Cache CCD).",
+      "tradeoff": "Slightly higher desktop idle power; on dual-CCD Ryzen 9 7950X3D/9950X3D keep default Balanced parking so Game Mode pins games to CCD0."
+    },
+    {
+      "id": "PWR-03",
+      "name": "Disable PCIe Link State Power Management (ASPM Off on Desktop AC)",
+      "category": "cpu_power",
+      "tier": "tier2",
+      "requires_reboot": false,
+      "sources": ["PC_Opt_Evolution", "ET-Optimizer", "BoosterX", "Xilly"],
+      "applies_to": {"os": "any", "form_factor": "desktop"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "power_pcie_aspm_ac",
+        "expected": 0
+      },
+      "apply_ps": "powercfg /setacvalueindex SCHEME_CURRENT SUB_PCIEXPRESS ee12f906-d277-404b-b6da-e5fa1a576df5 0; powercfg /setactive SCHEME_CURRENT",
+      "revert_ps": "powercfg /setacvalueindex SCHEME_CURRENT SUB_PCIEXPRESS ee12f906-d277-404b-b6da-e5fa1a576df5 1; powercfg /setactive SCHEME_CURRENT",
+      "verify_ps": "powercfg /qh SCHEME_CURRENT SUB_PCIEXPRESS ee12f906-d277-404b-b6da-e5fa1a576df5",
+      "evidence": "Prevents PCIe link wake-up latency on discrete GPUs, NVMe drives, and PCIe NICs on desktop PCs. Skipped on laptops to preserve S0ix Modern Standby battery life.",
+      "tradeoff": "Marginal desktop wall-power increase (~1-3W)."
+    },
+    {
+      "id": "PWR-04",
+      "name": "Disable USB Selective Suspend on AC (Desktop Only)",
+      "category": "cpu_power",
+      "tier": "tier2",
+      "requires_reboot": false,
+      "sources": ["PC_Opt_Evolution", "Xilly", "BoosterX", "AtlasOS"],
+      "applies_to": {"os": "any", "form_factor": "desktop"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "power_usb_suspend_ac",
+        "expected": 0
+      },
+      "apply_ps": "powercfg /setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0; powercfg /setactive SCHEME_CURRENT",
+      "revert_ps": "powercfg /setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 1; powercfg /setactive SCHEME_CURRENT",
+      "verify_ps": "powercfg /qh SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226",
+      "evidence": "Stops gaming mice, USB DACs, Wi-Fi dongles, and controllers from entering suspend states that cause wake micro-stutters or disconnects.",
+      "tradeoff": "USB peripherals stay awake on desktop AC; skipped automatically on laptops."
+    },
+    {
+      "id": "PWR-05",
+      "name": "Disable Fast Startup (HiberbootEnabled = 0 on Desktop)",
+      "category": "cpu_power",
+      "tier": "tier2",
+      "requires_reboot": false,
+      "sources": ["AtlasOS", "ReviOS", "WinUtil"],
+      "applies_to": {"os": "any", "form_factor": "desktop"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
+        "name": "HiberbootEnabled",
+        "expected": 0
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power' -Name HiberbootEnabled -Value 0 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power' -Name HiberbootEnabled -Value 1 -Type DWord",
+      "verify_ps": "(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power' -Name HiberbootEnabled).HiberbootEnabled",
+      "evidence": "Prevents stale kernel/driver state persisting across Shutdown cycles on SSD desktop PCs (eliminates accumulating uptime and driver bugs).",
+      "tradeoff": "Cold boot takes ~1-2 seconds longer on NVMe/SATA SSDs."
+    },
+    {
+      "id": "PWR-06",
+      "name": "Disable Hibernation (Desktop Only — Frees RAM-Sized hiberfil.sys)",
+      "category": "cpu_power",
+      "tier": "tier2",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "AtlasOS", "ET-Optimizer", "PC_Opt_Evolution"],
+      "applies_to": {"os": "any", "form_factor": "desktop"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Power",
+        "name": "HibernateEnabled",
+        "expected": 0
+      },
+      "apply_ps": "powercfg /hibernate off",
+      "revert_ps": "powercfg /hibernate on",
+      "verify_ps": "(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power' -Name HibernateEnabled -ErrorAction SilentlyContinue).HibernateEnabled",
+      "evidence": "Reclaims 6-16+ GB of SSD space from hiberfil.sys and eliminates hibernation SSD write wear on desktop PCs. Automatically skipped on laptops where Hibernate protects battery drain.",
+      "tradeoff": "Hibernate and Fast Startup become unavailable until re-enabled."
+    },
+    {
+      "id": "GPU-01",
+      "name": "Hardware-Accelerated GPU Scheduling (HAGS HwSchMode = 2)",
+      "category": "gpu_directx_msi",
+      "tier": "tier1",
+      "requires_reboot": true,
+      "sources": ["PC_Opt_Evolution", "AtlasOS", "BoosterX", "Xilly"],
+      "applies_to": {"os": "any", "form_factor": "any", "min_build": 19041},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+        "name": "HwSchMode",
+        "expected": 2
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers' -Name HwSchMode -Value 2 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers' -Name HwSchMode -Value 1 -Type DWord",
+      "verify_ps": "(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers' -Name HwSchMode -ErrorAction SilentlyContinue).HwSchMode",
+      "evidence": "Offloads GPU command scheduling from CPU to the GPU hardware scheduler; required for DLSS 3/4 Frame Generation and lowers render-queue latency on WDDM 2.7+ GPUs.",
+      "tradeoff": "Rarely causes VRAM contention when streaming OBS at 99% GPU load; easily reversible."
+    },
+    {
+      "id": "GPU-02",
+      "name": "Enable Windows Game Mode (AutoGameModeEnabled = 1)",
+      "category": "gpu_directx_msi",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "PC_Opt_Evolution", "TechYESCity", "Xilly"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\GameBar",
+        "name": "AutoGameModeEnabled",
+        "expected": 1
+      },
+      "apply_ps": "New-Item -Path 'HKCU:\\Software\\Microsoft\\GameBar' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\GameBar' -Name AutoGameModeEnabled -Value 1 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\GameBar' -Name AutoGameModeEnabled -Value 0 -Type DWord",
+      "verify_ps": "(Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\GameBar' -Name AutoGameModeEnabled -ErrorAction SilentlyContinue).AutoGameModeEnabled",
+      "evidence": "Suppresses Windows Update restarts/notifications during fullscreen gaming and coordinates dual-CCD X3D scheduling on Ryzen CPUs.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "GPU-03",
+      "name": "Disable GameDVR Background Recording & Historical Capture",
+      "category": "gpu_directx_msi",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["Jinshi", "PC_Opt_Evolution", "AtlasOS", "ReviOS", "RyTuneX", "HellzergOptimizer", "BoosterX"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry_multi",
+        "checks": [
+          {"hive": "HKCU", "path": "System\\GameConfigStore", "name": "GameDVR_Enabled", "expected": 0},
+          {"hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", "name": "AppCaptureEnabled", "expected": 0},
+          {"hive": "HKLM", "path": "SOFTWARE\\Microsoft\\PolicyManager\\default\\ApplicationManagement\\AllowGameDVR", "name": "value", "expected": 0}
+        ]
+      },
+      "apply_ps": "New-Item -Path 'HKCU:\\System\\GameConfigStore' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\System\\GameConfigStore' -Name GameDVR_Enabled -Value 0 -Type DWord; New-Item -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR' -Name AppCaptureEnabled -Value 0 -Type DWord; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR' -Name HistoricalCaptureEnabled -Value 0 -Type DWord; New-Item -Path 'HKLM:\\SOFTWARE\\Microsoft\\PolicyManager\\default\\ApplicationManagement\\AllowGameDVR' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\PolicyManager\\default\\ApplicationManagement\\AllowGameDVR' -Name value -Value 0 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKCU:\\System\\GameConfigStore' -Name GameDVR_Enabled -Value 1 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR' -Name AppCaptureEnabled -Value 1 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\PolicyManager\\default\\ApplicationManagement\\AllowGameDVR' -Name value -Value 1 -Type DWord -ErrorAction SilentlyContinue",
+      "verify_ps": "@{ Store=(Get-ItemProperty 'HKCU:\\System\\GameConfigStore' -EA SilentlyContinue).GameDVR_Enabled; AppCap=(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR' -EA SilentlyContinue).AppCaptureEnabled; Policy=(Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\PolicyManager\\default\\ApplicationManagement\\AllowGameDVR' -EA SilentlyContinue).value } | ConvertTo-Json -Compress",
+      "evidence": "Eliminates background Xbox GameDVR encoder hook overhead, reducing frame-time spikes and input lag across DX11/DX12 titles without breaking Game Mode.",
+      "tradeoff": "Disables built-in Xbox Game Bar clip recording (use OBS or NVIDIA ShadowPlay/AMD ReLive instead)."
+    },
+    {
+      "id": "GPU-04",
+      "name": "MMCSS Games Profile High Priority (GPU=8, Priority=6, High/High, Latency Sensitive)",
+      "category": "gpu_directx_msi",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["PC_Opt_Evolution", "AtlasOS", "BoosterX", "HellzergOptimizer", "RyTuneX"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry_multi",
+        "checks": [
+          {"hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games", "name": "GPU Priority", "expected": 8},
+          {"hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games", "name": "Priority", "expected": 6},
+          {"hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games", "name": "Scheduling Category", "expected": "High"},
+          {"hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games", "name": "SFIO Priority", "expected": "High"},
+          {"hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games", "name": "Latency Sensitive", "expected": "True"}
+        ]
+      },
+      "apply_ps": "$p='HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games'; New-Item -Path $p -Force | Out-Null; Set-ItemProperty -Path $p -Name 'GPU Priority' -Value 8 -Type DWord; Set-ItemProperty -Path $p -Name 'Priority' -Value 6 -Type DWord; Set-ItemProperty -Path $p -Name 'Scheduling Category' -Value 'High' -Type String; Set-ItemProperty -Path $p -Name 'SFIO Priority' -Value 'High' -Type String; Set-ItemProperty -Path $p -Name 'Latency Sensitive' -Value 'True' -Type String",
+      "revert_ps": "$p='HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games'; Set-ItemProperty -Path $p -Name 'GPU Priority' -Value 8 -Type DWord; Set-ItemProperty -Path $p -Name 'Priority' -Value 2 -Type DWord; Set-ItemProperty -Path $p -Name 'Scheduling Category' -Value 'Medium' -Type String; Set-ItemProperty -Path $p -Name 'SFIO Priority' -Value 'Normal' -Type String; Remove-ItemProperty -Path $p -Name 'Latency Sensitive' -ErrorAction SilentlyContinue",
+      "verify_ps": "Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games' | Select-Object 'GPU Priority',Priority,'Scheduling Category','SFIO Priority','Latency Sensitive'",
+      "evidence": "Raises Multimedia Class Scheduler priority for games requesting MMCSS scheduling, stabilizing frame pacing and disk/GPU queue handling.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "GPU-05",
+      "name": "MMCSS Audio Profile High Priority (Low Audio Glitching)",
+      "category": "gpu_directx_msi",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["PC_Opt_Evolution", "AtlasOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry_multi",
+        "checks": [
+          {"hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Audio", "name": "Scheduling Category", "expected": "High"},
+          {"hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Audio", "name": "SFIO Priority", "expected": "High"}
+        ]
+      },
+      "apply_ps": "$p='HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Audio'; New-Item -Path $p -Force | Out-Null; Set-ItemProperty -Path $p -Name 'Scheduling Category' -Value 'High' -Type String; Set-ItemProperty -Path $p -Name 'SFIO Priority' -Value 'High' -Type String",
+      "revert_ps": "$p='HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Audio'; Set-ItemProperty -Path $p -Name 'Scheduling Category' -Value 'Medium' -Type String; Set-ItemProperty -Path $p -Name 'SFIO Priority' -Value 'Normal' -Type String",
+      "verify_ps": "Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Audio' | Select-Object 'Scheduling Category','SFIO Priority'",
+      "evidence": "Reduces audio crackle/dropouts under heavy CPU/GPU load by elevating MMCSS Audio scheduling priority.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "GPU-06",
+      "name": "Disable MMCSS Network Throttling (NetworkThrottlingIndex = 0xFFFFFFFF)",
+      "category": "gpu_directx_msi",
+      "tier": "tier1",
+      "requires_reboot": true,
+      "sources": ["PC_Opt_Evolution", "HellzergOptimizer", "RyTuneX", "BoosterX"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+        "name": "NetworkThrottlingIndex",
+        "expected": 4294967295
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile' -Name NetworkThrottlingIndex -Value ([uint32]0xFFFFFFFF) -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile' -Name NetworkThrottlingIndex -Value 10 -Type DWord",
+      "verify_ps": "('0x{0:X8}' -f (Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile').NetworkThrottlingIndex)",
+      "evidence": "Removes the legacy 10-packets/ms non-multimedia network cap while audio/video playback is active; keeps full NIC bandwidth during gaming + voice/streams.",
+      "tradeoff": "None on modern multi-core CPUs (on ultra-low-end 2-core CPUs default 10 avoids audio starvation)."
+    },
+    {
+      "id": "GPU-07",
+      "name": "Discrete GPU Message-Signaled Interrupts (MSI Mode Enabled)",
+      "category": "gpu_directx_msi",
+      "tier": "tier2",
+      "requires_reboot": true,
+      "sources": ["BoosterX", "AtlasOS", "ReviOS", "Xilly", "PC_Opt_Evolution"],
+      "applies_to": {"os": "any", "form_factor": "any", "gpu_vendor": "any_discrete"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "gpu_msi_all_enabled",
+        "expected": true
+      },
+      "apply_ps": "Get-CimInstance Win32_VideoController | Where-Object { $_.PNPDeviceID -match '^PCI\\\\VEN_(10DE|1002)' } | ForEach-Object { $k = \"HKLM:\\SYSTEM\\CurrentControlSet\\Enum\\$($_.PNPDeviceID)\\Device Parameters\\Interrupt Management\\MessageSignaledInterruptProperties\"; if (Test-Path $k) { Set-ItemProperty -Path $k -Name MSISupported -Value 1 -Type DWord } }",
+      "revert_ps": "Write-Output 'Manual revert via exported PCI Enum .reg backup or setting MSISupported back to original vendor value.'",
+      "verify_ps": "Get-CimInstance Win32_VideoController | Where-Object { $_.PNPDeviceID -match '^PCI\\\\VEN_(10DE|1002)' } | ForEach-Object { $k = \"HKLM:\\SYSTEM\\CurrentControlSet\\Enum\\$($_.PNPDeviceID)\\Device Parameters\\Interrupt Management\\MessageSignaledInterruptProperties\"; @{ gpu=$_.Name; msi=(Get-ItemProperty $k -EA SilentlyContinue).MSISupported } }",
+      "evidence": "Eliminates legacy line-based shared IRQ conflicts on discrete NVIDIA/AMD GPUs, reducing interrupt latency and DPC spikes.",
+      "tradeoff": "Requires reboot; modern GPUs natively support MSI/MSI-X, rare legacy PCIe cards may need rollback."
+    },
+    {
+      "id": "GPU-08",
+      "name": "Disable NVIDIA Telemetry Container Service (NVIDIA Only)",
+      "category": "gpu_directx_msi",
+      "tier": "tier2",
+      "requires_reboot": false,
+      "sources": ["TechYESCity", "Xilly", "WinUtil", "HellzergOptimizer"],
+      "applies_to": {"os": "any", "form_factor": "any", "gpu_vendor": "nvidia"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "svc_nvtelemetry_disabled_or_absent",
+        "expected": true
+      },
+      "apply_ps": "if (Get-Service -Name NvTelemetryContainer -ErrorAction SilentlyContinue) { Stop-Service -Name NvTelemetryContainer -Force -ErrorAction SilentlyContinue; Set-Service -Name NvTelemetryContainer -StartupType Disabled }",
+      "revert_ps": "if (Get-Service -Name NvTelemetryContainer -ErrorAction SilentlyContinue) { Set-Service -Name NvTelemetryContainer -StartupType Automatic; Start-Service -Name NvTelemetryContainer -ErrorAction SilentlyContinue }",
+      "verify_ps": "Get-Service -Name NvTelemetryContainer -ErrorAction SilentlyContinue | Select-Object Name,Status,StartType",
+      "evidence": "Stops NVIDIA background telemetry uploads while leaving NVDisplay.ContainerLocalSystem and core display drivers completely untouched.",
+      "tradeoff": "None (GeForce Experience/NVIDIA App telemetry only)."
+    },
+    {
+      "id": "STO-01",
+      "name": "Verify SSD TRIM Enabled (DisableDeleteNotify = 0)",
+      "category": "memory_storage",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["PC_Opt_Evolution", "AtlasOS", "WinUtil"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "ntfs_trim_enabled",
+        "expected": true
+      },
+      "apply_ps": "fsutil.exe behavior set DisableDeleteNotify 0",
+      "revert_ps": "fsutil.exe behavior set DisableDeleteNotify 0",
+      "verify_ps": "fsutil.exe behavior query DisableDeleteNotify",
+      "evidence": "TRIM is essential to prevent SSD write-amplification and severe flush latency degradation over time.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "STO-02",
+      "name": "Disable Legacy 8.3 Short Filename Creation (NtfsDisable8dot3NameCreation = 1)",
+      "category": "memory_storage",
+      "tier": "tier1",
+      "requires_reboot": true,
+      "sources": ["PC_Opt_Evolution", "RyTuneX", "AtlasOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "name": "NtfsDisable8dot3NameCreation",
+        "expected": 1
+      },
+      "apply_ps": "fsutil.exe behavior set disable8dot3 1",
+      "revert_ps": "fsutil.exe behavior set disable8dot3 2",
+      "verify_ps": "fsutil.exe behavior query disable8dot3",
+      "evidence": "Eliminates DOS-era 8.3 alias metadata writes during file creation/extraction (speeds up large folder/game/dev unpack I/O).",
+      "tradeoff": "Only affects 16-bit DOS/legacy apps requiring short filenames."
+    },
+    {
+      "id": "STO-03",
+      "name": "Increase NTFS Metadata Cache (NtfsMemoryUsage = 2 on >=16GB RAM)",
+      "category": "memory_storage",
+      "tier": "tier1",
+      "requires_reboot": true,
+      "sources": ["PC_Opt_Evolution", "RyTuneX"],
+      "applies_to": {"os": "any", "form_factor": "any", "min_ram_gb": 16},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "name": "NtfsMemoryUsage",
+        "expected": 2
+      },
+      "apply_ps": "fsutil.exe behavior set memoryusage 2",
+      "revert_ps": "fsutil.exe behavior set memoryusage 1",
+      "verify_ps": "fsutil.exe behavior query memoryusage",
+      "evidence": "Expands NTFS paged-pool lookaside lists on systems with >=16 GB RAM, accelerating heavy file-tree scans, builds, and asset loading.",
+      "tradeoff": "Uses slightly more kernel paged pool (negligible on >=16 GB RAM; skipped on <16 GB)."
+    },
+    {
+      "id": "STO-04",
+      "name": "Disable NTFS Last-Access Timestamp Writes (DisableLastAccess = 1/3)",
+      "category": "memory_storage",
+      "tier": "tier1",
+      "requires_reboot": true,
+      "sources": ["PC_Opt_Evolution", "AtlasOS", "RyTuneX"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "name": "NtfsDisableLastAccessUpdate",
+        "expected_in": [1, 2147483649, 2147483651]
+      },
+      "apply_ps": "fsutil.exe behavior set disablelastaccess 1",
+      "revert_ps": "fsutil.exe behavior set disablelastaccess 2",
+      "verify_ps": "fsutil.exe behavior query disablelastaccess",
+      "evidence": "Prevents extra SSD metadata write operations every time files are merely read.",
+      "tradeoff": "Apps relying on file LastAccessTime lose automatic read-timestamp updates."
+    },
+    {
+      "id": "STO-05",
+      "name": "Enable Win32 Long Paths (>260 chars)",
+      "category": "memory_storage",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "AtlasOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "name": "LongPathsEnabled",
+        "expected": 1
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem' -Name LongPathsEnabled -Value 1 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem' -Name LongPathsEnabled -Value 0 -Type DWord",
+      "verify_ps": "(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem' -Name LongPathsEnabled -ErrorAction SilentlyContinue).LongPathsEnabled",
+      "evidence": "Prevents MAX_PATH 260-character failures in Python/Node/Git/modern Windows tools.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "NET-01",
+      "name": "Optimal TCP Receive Window Auto-Tuning (normal)",
+      "category": "network_nic",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["Jinshi", "WinUtil", "AtlasOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "net_tcp_autotuning",
+        "expected": "normal"
+      },
+      "apply_ps": "netsh.exe int tcp set global autotuninglevel=normal",
+      "revert_ps": "netsh.exe int tcp set global autotuninglevel=normal",
+      "verify_ps": "netsh.exe int tcp show global",
+      "evidence": "Windows TCP autotuning 'normal' dynamically scales receive windows for full gigabit/fiber throughput; disabling it throttles speeds.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "NET-02",
+      "name": "Disable TCP Window Scaling Heuristics",
+      "category": "network_nic",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["Jinshi", "BoosterX", "HellzergOptimizer"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "net_tcp_heuristics",
+        "expected": "disabled"
+      },
+      "apply_ps": "netsh.exe int tcp set heuristics disabled",
+      "revert_ps": "netsh.exe int tcp set heuristics enabled",
+      "verify_ps": "netsh.exe int tcp show heuristics",
+      "evidence": "Prevents Windows from silently downgrading TCP receive window auto-tuning to restricted mode on brief packet loss.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "NET-03",
+      "name": "Disable Windows Update P2P Delivery Optimization (DODownloadMode = 0)",
+      "category": "network_nic",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "AtlasOS", "ReviOS", "Win11Debloat", "PC_Opt_Evolution"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization",
+        "name": "DODownloadMode",
+        "expected": 0
+      },
+      "apply_ps": "New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization' -Name DODownloadMode -Value 0 -Type DWord",
+      "revert_ps": "Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization' -Name DODownloadMode -ErrorAction SilentlyContinue",
+      "verify_ps": "(Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization' -Name DODownloadMode -ErrorAction SilentlyContinue).DODownloadMode",
+      "evidence": "Stops Windows from uploading update chunks over LAN/Internet in the background, eliminating sudden ping spikes.",
+      "tradeoff": "Updates download strictly from Microsoft HTTP CDN (normal behavior)."
+    },
+    {
+      "id": "NET-04",
+      "name": "Disable Teredo IPv6 Tunneling Overhead",
+      "category": "network_nic",
+      "tier": "tier2",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "BoosterX", "HellzergOptimizer"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "net_teredo_disabled",
+        "expected": true
+      },
+      "apply_ps": "netsh.exe interface teredo set state disabled",
+      "revert_ps": "netsh.exe interface teredo set state type=default",
+      "verify_ps": "netsh.exe interface teredo show state",
+      "evidence": "Removes legacy IPv6-over-IPv4 Teredo tunneling encapsulation overhead.",
+      "tradeoff": "May break legacy Xbox Live / Forza Horizon P2P multiplayer on IPv4-only NAT (re-enable if needed)."
+    },
+    {
+      "id": "NET-05",
+      "name": "Disable Energy-Efficient Ethernet / NIC Sleep on Active Adapters (Desktop Only)",
+      "category": "network_nic",
+      "tier": "tier2",
+      "requires_reboot": false,
+      "sources": ["Jinshi", "Xilly", "BoosterX", "AtlasOS"],
+      "applies_to": {"os": "any", "form_factor": "desktop"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "nic_eee_disabled_desktop",
+        "expected": true
+      },
+      "apply_ps": "Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { $n = $_.Name; foreach ($k in @('EEE','*EEE','EnergyEfficientEthernet','GreenEthernet','PowerSavingMode')) { Set-NetAdapterAdvancedProperty -Name $n -RegistryKeyword $k -RegistryValue 0 -NoRestart -ErrorAction SilentlyContinue } }",
+      "revert_ps": "Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { $n = $_.Name; foreach ($k in @('EEE','*EEE','EnergyEfficientEthernet','GreenEthernet','PowerSavingMode')) { Set-NetAdapterAdvancedProperty -Name $n -RegistryKeyword $k -RegistryValue 1 -NoRestart -ErrorAction SilentlyContinue } }",
+      "verify_ps": "Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | Get-NetAdapterAdvancedProperty -ErrorAction SilentlyContinue | Where-Object { $_.RegistryKeyword -match 'EEE|Green|PowerSaving' } | Select-Object Name,RegistryKeyword,RegistryValue",
+      "evidence": "Prevents NIC PHY power-saving transitions that inject 1-5ms latency jitter and brief disconnects on desktop gaming setups.",
+      "tradeoff": "Minimal NIC power increase (<1W); skipped on laptops to preserve Wi-Fi battery life."
+    },
+    {
+      "id": "INP-01",
+      "name": "Disable Enhance Pointer Precision (Raw 1:1 Mouse Input)",
+      "category": "input_usb_hid",
+      "tier": "tier2",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "RyTuneX", "Xilly", "Jinshi"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry_multi",
+        "checks": [
+          {"hive": "HKCU", "path": "Control Panel\\Mouse", "name": "MouseSpeed", "expected": "0"},
+          {"hive": "HKCU", "path": "Control Panel\\Mouse", "name": "MouseThreshold1", "expected": "0"},
+          {"hive": "HKCU", "path": "Control Panel\\Mouse", "name": "MouseThreshold2", "expected": "0"}
+        ]
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Mouse' -Name MouseSpeed -Value '0'; Set-ItemProperty -Path 'HKCU:\\Control Panel\\Mouse' -Name MouseThreshold1 -Value '0'; Set-ItemProperty -Path 'HKCU:\\Control Panel\\Mouse' -Name MouseThreshold2 -Value '0'",
+      "revert_ps": "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Mouse' -Name MouseSpeed -Value '1'; Set-ItemProperty -Path 'HKCU:\\Control Panel\\Mouse' -Name MouseThreshold1 -Value '6'; Set-ItemProperty -Path 'HKCU:\\Control Panel\\Mouse' -Name MouseThreshold2 -Value '10'",
+      "verify_ps": "Get-ItemProperty 'HKCU:\\Control Panel\\Mouse' | Select-Object MouseSpeed,MouseThreshold1,MouseThreshold2",
+      "evidence": "Removes non-linear OS pointer acceleration curve for consistent 1:1 aiming and cursor muscle memory.",
+      "tradeoff": "Personal preference (some touchpad/laptop users prefer acceleration; sign-out/reboot required for full effect)."
+    },
+    {
+      "id": "INP-02",
+      "name": "Disable Sticky Keys & Filter Keys Shift-Spam Popup",
+      "category": "input_usb_hid",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "AtlasOS", "ReviOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Accessibility\\StickyKeys",
+        "name": "Flags",
+        "expected": "506"
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Name Flags -Value '506'; Set-ItemProperty -Path 'HKCU:\\Control Panel\\Accessibility\\Keyboard Response' -Name Flags -Value '122' -ErrorAction SilentlyContinue",
+      "revert_ps": "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Name Flags -Value '510'; Set-ItemProperty -Path 'HKCU:\\Control Panel\\Accessibility\\Keyboard Response' -Name Flags -Value '126' -ErrorAction SilentlyContinue",
+      "verify_ps": "(Get-ItemProperty 'HKCU:\\Control Panel\\Accessibility\\StickyKeys').Flags",
+      "evidence": "Prevents pressing Shift 5x in games or editors from minimizing fullscreen apps with the Sticky Keys modal dialog.",
+      "tradeoff": "Accessibility shortcut disabled (can still be enabled in Settings)."
+    },
+    {
+      "id": "INP-03",
+      "name": "Snappy UI Menu Response (MenuShowDelay = 20ms)",
+      "category": "input_usb_hid",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["RyTuneX", "HellzergOptimizer", "ET-Optimizer"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Desktop",
+        "name": "MenuShowDelay",
+        "expected_in": ["0", "20", "50"]
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name MenuShowDelay -Value '20'",
+      "revert_ps": "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name MenuShowDelay -Value '400'",
+      "verify_ps": "(Get-ItemProperty 'HKCU:\\Control Panel\\Desktop').MenuShowDelay",
+      "evidence": "Reduces Explorer submenu open delay from default 400ms to 20ms for noticeably snappier shell feel.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "DEB-01",
+      "name": "Minimize Diagnostic Telemetry (AllowTelemetry = 0)",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "ReviOS", "AtlasOS", "Win11Debloat", "RyTuneX", "HellzergOptimizer", "PC_Opt_Evolution"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+        "name": "AllowTelemetry",
+        "expected": 0
+      },
+      "apply_ps": "New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection' -Name AllowTelemetry -Value 0 -Type DWord; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection' -Name DoNotShowFeedbackNotifications -Value 1 -Type DWord",
+      "revert_ps": "Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection' -Name AllowTelemetry -ErrorAction SilentlyContinue; Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection' -Name DoNotShowFeedbackNotifications -ErrorAction SilentlyContinue",
+      "verify_ps": "(Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection' -EA SilentlyContinue).AllowTelemetry",
+      "evidence": "Sets Windows diagnostic telemetry policy to minimum security level and disables feedback nagging prompts.",
+      "tradeoff": "None (Windows Insider Preview requires higher level)."
+    },
+    {
+      "id": "DEB-02",
+      "name": "Disable Windows Consumer Features & Silent Store App Installs",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "Win11Debloat", "AtlasOS", "ReviOS", "RyTuneX"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+        "name": "DisableWindowsConsumerFeatures",
+        "expected": 1
+      },
+      "apply_ps": "New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent' -Name DisableWindowsConsumerFeatures -Value 1 -Type DWord; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent' -Name DisableSoftLanding -Value 1 -Type DWord",
+      "revert_ps": "Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent' -Name DisableWindowsConsumerFeatures -ErrorAction SilentlyContinue; Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent' -Name DisableSoftLanding -ErrorAction SilentlyContinue",
+      "verify_ps": "(Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent' -EA SilentlyContinue).DisableWindowsConsumerFeatures",
+      "evidence": "Prevents Windows from silently auto-installing sponsored Microsoft Store bloatware apps and Start Menu ads.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "DEB-03",
+      "name": "Disable ContentDeliveryManager Ads & Silent App Suggestions",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "Win11Debloat", "ReviOS", "AtlasOS", "ET-Optimizer"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry_multi",
+        "checks": [
+          {"hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SilentInstalledAppsEnabled", "expected": 0},
+          {"hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-338388Enabled", "expected": 0},
+          {"hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SystemPaneSuggestionsEnabled", "expected": 0}
+        ]
+      },
+      "apply_ps": "$p='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager'; New-Item -Path $p -Force | Out-Null; foreach ($n in @('SilentInstalledAppsEnabled','SystemPaneSuggestionsEnabled','SoftLandingEnabled','SubscribedContent-338388Enabled','SubscribedContent-338389Enabled','SubscribedContent-353694Enabled','SubscribedContent-353696Enabled','SubscribedContent-310093Enabled','ContentDeliveryAllowed','OemPreInstalledAppsEnabled','PreInstalledAppsEnabled')) { Set-ItemProperty -Path $p -Name $n -Value 0 -Type DWord }",
+      "revert_ps": "$p='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager'; foreach ($n in @('SilentInstalledAppsEnabled','SystemPaneSuggestionsEnabled','SoftLandingEnabled','SubscribedContent-338388Enabled')) { Set-ItemProperty -Path $p -Name $n -Value 1 -Type DWord -ErrorAction SilentlyContinue }",
+      "verify_ps": "Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager' | Select-Object SilentInstalledAppsEnabled,SystemPaneSuggestionsEnabled,SubscribedContent-338388Enabled",
+      "evidence": "Stops background Start Menu suggestions, tips, and automatic promotional app drops across Windows 10 and 11.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "DEB-04",
+      "name": "Disable Activity History Feed & Advertising ID",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "Win11Debloat", "ReviOS", "RyTuneX"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry_multi",
+        "checks": [
+          {"hive": "HKLM", "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\System", "name": "EnableActivityFeed", "expected": 0},
+          {"hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo", "name": "Enabled", "expected": 0}
+        ]
+      },
+      "apply_ps": "New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System' -Name EnableActivityFeed -Value 0 -Type DWord; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System' -Name PublishUserActivities -Value 0 -Type DWord; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System' -Name UploadUserActivities -Value 0 -Type DWord; New-Item -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo' -Name Enabled -Value 0 -Type DWord",
+      "revert_ps": "Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System' -Name EnableActivityFeed,PublishUserActivities,UploadUserActivities -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo' -Name Enabled -Value 1 -Type DWord -ErrorAction SilentlyContinue",
+      "verify_ps": "@{ Feed=(Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System' -EA SilentlyContinue).EnableActivityFeed; AdId=(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo' -EA SilentlyContinue).Enabled } | ConvertTo-Json -Compress",
+      "evidence": "Stops Activity History telemetry indexing and personalized OS ad tracking.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "DEB-05",
+      "name": "Disable Start Menu Bing Web Search & Search Box Highlights",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "Win11Debloat", "AtlasOS", "ReviOS", "PC_Opt_Evolution", "ET-Optimizer"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry_multi",
+        "checks": [
+          {"hive": "HKCU", "path": "Software\\Policies\\Microsoft\\Windows\\Explorer", "name": "DisableSearchBoxSuggestions", "expected": 1},
+          {"hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Search", "name": "BingSearchEnabled", "expected": 0}
+        ]
+      },
+      "apply_ps": "New-Item -Path 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer' -Name DisableSearchBoxSuggestions -Value 1 -Type DWord; New-Item -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search' -Name BingSearchEnabled -Value 0 -Type DWord; New-Item -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings' -Name IsDynamicSearchBoxEnabled -Value 0 -Type DWord",
+      "revert_ps": "Remove-ItemProperty -Path 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer' -Name DisableSearchBoxSuggestions -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search' -Name BingSearchEnabled -Value 1 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings' -Name IsDynamicSearchBoxEnabled -Value 1 -Type DWord -ErrorAction SilentlyContinue",
+      "verify_ps": "@{ NoSug=(Get-ItemProperty 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer' -EA SilentlyContinue).DisableSearchBoxSuggestions; Bing=(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search' -EA SilentlyContinue).BingSearchEnabled } | ConvertTo-Json -Compress",
+      "evidence": "Makes Windows Start Search instant and purely local without web queries, laggy Bing previews, or SearchHost background spikes.",
+      "tradeoff": "Start Menu only searches local apps/files/settings (no Bing web answers)."
+    },
+    {
+      "id": "DEB-06",
+      "name": "Disable Widgets / News & Interests Taskbar Feed",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "Win11Debloat", "AtlasOS", "ReviOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Dsh",
+        "name": "AllowNewsAndInterests",
+        "expected": 0
+      },
+      "apply_ps": "New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Dsh' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Dsh' -Name AllowNewsAndInterests -Value 0 -Type DWord",
+      "revert_ps": "Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Dsh' -Name AllowNewsAndInterests -ErrorAction SilentlyContinue",
+      "verify_ps": "(Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Dsh' -EA SilentlyContinue).AllowNewsAndInterests",
+      "evidence": "Stops Widgets/WebView2 news feed processes from consuming 150-350 MB RAM and background network I/O.",
+      "tradeoff": "Hides Windows Widgets / Weather feed on taskbar."
+    },
+    {
+      "id": "DEB-07",
+      "name": "Disable Windows Copilot & AI Recall Snapshot Policies (Win11)",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "Win11Debloat", "AtlasOS", "RyTuneX"],
+      "applies_to": {"os": "win11", "form_factor": "any"},
+      "detect": {
+        "kind": "registry_multi",
+        "checks": [
+          {"hive": "HKCU", "path": "Software\\Policies\\Microsoft\\Windows\\WindowsCopilot", "name": "TurnOffWindowsCopilot", "expected": 1},
+          {"hive": "HKLM", "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "name": "DisableAIDataAnalysis", "expected": 1}
+        ]
+      },
+      "apply_ps": "New-Item -Path 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot' -Name TurnOffWindowsCopilot -Value 1 -Type DWord; New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot' -Name TurnOffWindowsCopilot -Value 1 -Type DWord; New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI' -Name DisableAIDataAnalysis -Value 1 -Type DWord",
+      "revert_ps": "Remove-ItemProperty -Path 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot' -Name TurnOffWindowsCopilot -ErrorAction SilentlyContinue; Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot' -Name TurnOffWindowsCopilot -ErrorAction SilentlyContinue; Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI' -Name DisableAIDataAnalysis -ErrorAction SilentlyContinue",
+      "verify_ps": "@{ Copilot=(Get-ItemProperty 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot' -EA SilentlyContinue).TurnOffWindowsCopilot; RecallOff=(Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI' -EA SilentlyContinue).DisableAIDataAnalysis } | ConvertTo-Json -Compress",
+      "evidence": "Disables built-in Windows Copilot sidebar and Windows Recall periodic screen-capture indexing on Windows 11 24H2+/26H2.",
+      "tradeoff": "Disables built-in Microsoft Copilot/Recall (does not affect third-party AI tools)."
+    },
+    {
+      "id": "DEB-08",
+      "name": "Prevent Unsolicited Device Companion Apps From Network",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Metadata",
+        "name": "PreventDeviceMetadataFromNetwork",
+        "expected": 1
+      },
+      "apply_ps": "New-Item -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Metadata' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Metadata' -Name PreventDeviceMetadataFromNetwork -Value 1 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Metadata' -Name PreventDeviceMetadataFromNetwork -Value 0 -Type DWord",
+      "verify_ps": "(Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Metadata' -EA SilentlyContinue).PreventDeviceMetadataFromNetwork",
+      "evidence": "Prevents Windows from auto-downloading vendor companion bloatware apps when plugging in mice/keyboards/printers.",
+      "tradeoff": "None (core WHQL hardware drivers are unaffected)."
+    },
+    {
+      "id": "DEB-09",
+      "name": "Disable Non-Essential Telemetry Scheduled Tasks (CEIP / Appraiser / DiskDiag)",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "AtlasOS", "ReviOS", "PC_Opt_Evolution", "ET-Optimizer"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "telemetry_tasks_all_disabled",
+        "expected": true
+      },
+      "apply_ps": "$tasks = @('\\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator','\\Microsoft\\Windows\\Customer Experience Improvement Program\\UsbCeip','\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser','\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector'); foreach ($full in $tasks) { $idx = $full.LastIndexOf('\\'); $tp = $full.Substring(0,$idx+1); $tn = $full.Substring($idx+1); $t = Get-ScheduledTask -TaskPath $tp -TaskName $tn -ErrorAction SilentlyContinue; if ($t -and $t.State -ne 'Disabled') { Disable-ScheduledTask -TaskPath $tp -TaskName $tn -ErrorAction SilentlyContinue | Out-Null } }",
+      "revert_ps": "$tasks = @('\\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator','\\Microsoft\\Windows\\Customer Experience Improvement Program\\UsbCeip','\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser','\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector'); foreach ($full in $tasks) { $idx = $full.LastIndexOf('\\'); $tp = $full.Substring(0,$idx+1); $tn = $full.Substring($idx+1); $t = Get-ScheduledTask -TaskPath $tp -TaskName $tn -ErrorAction SilentlyContinue; if ($t) { Enable-ScheduledTask -TaskPath $tp -TaskName $tn -ErrorAction SilentlyContinue | Out-Null } }",
+      "verify_ps": "@('\\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator','\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser','\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector') | ForEach-Object { $i=$_.LastIndexOf('\\'); $t=Get-ScheduledTask -TaskPath $_.Substring(0,$i+1) -TaskName $_.Substring($i+1) -EA SilentlyContinue; if($t){ \"$($_)=$($t.State)\" } }",
+      "evidence": "Stops CompatTelRunner.exe and CEIP telemetry collectors that randomly spike disk and CPU usage in the background.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "DEB-10",
+      "name": "Enable Faster Shutdown AutoEndTasks",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["PC_Opt_Evolution", "RyTuneX"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Desktop",
+        "name": "AutoEndTasks",
+        "expected": "1"
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name AutoEndTasks -Value '1'",
+      "revert_ps": "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name AutoEndTasks -Value '0'",
+      "verify_ps": "(Get-ItemProperty 'HKCU:\\Control Panel\\Desktop').AutoEndTasks",
+      "evidence": "Prevents hung background apps from stalling Windows shutdown/restart prompts.",
+      "tradeoff": "Unsaved prompts in hung apps close automatically on shutdown."
+    },
+    {
+      "id": "DEB-11",
+      "name": "Enable End Task on Taskbar Right-Click (Win11)",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "ET-Optimizer", "Win11Debloat"],
+      "applies_to": {"os": "win11", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings",
+        "name": "TaskbarEndTask",
+        "expected": 1
+      },
+      "apply_ps": "New-Item -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings' -Name TaskbarEndTask -Value 1 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings' -Name TaskbarEndTask -Value 0 -Type DWord -ErrorAction SilentlyContinue",
+      "verify_ps": "(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings' -EA SilentlyContinue).TaskbarEndTask",
+      "evidence": "Adds instant 'End Task' directly to Windows 11 taskbar icon right-click menus without opening Task Manager.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "DEB-12",
+      "name": "Restore Classic Full Right-Click Context Menu (Win11 Preference)",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier2",
+      "requires_reboot": false,
+      "sources": ["TechYESCity", "WinUtil", "Win11Debloat", "RyTuneX", "ET-Optimizer"],
+      "applies_to": {"os": "win11", "form_factor": "any"},
+      "detect": {
+        "kind": "registry_key_exists",
+        "hive": "HKCU",
+        "path": "Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32",
+        "expected": true
+      },
+      "apply_ps": "New-Item -Path 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32' -Name '(default)' -Value ''",
+      "revert_ps": "Remove-Item -Path 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}' -Recurse -Force -ErrorAction SilentlyContinue",
+      "verify_ps": "Test-Path 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32'",
+      "evidence": "Restores the faster, full Windows 10 Explorer right-click menu on Windows 11 without the extra 'Show more options' click.",
+      "tradeoff": "UI preference; applies after restarting explorer.exe."
+    },
+    {
+      "id": "DEB-13",
+      "name": "Disable UWP Background Apps Globally",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier2",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "AtlasOS", "RyTuneX"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications",
+        "name": "GlobalUserDisabled",
+        "expected": 1
+      },
+      "apply_ps": "New-Item -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications' -Name GlobalUserDisabled -Value 1 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications' -Name GlobalUserDisabled -Value 0 -Type DWord",
+      "verify_ps": "(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications' -EA SilentlyContinue).GlobalUserDisabled",
+      "evidence": "Stops unused Microsoft Store UWP apps from waking up in the background to sync notifications or consume RAM.",
+      "tradeoff": "Store apps like Mail/Calendar/Phone Link won't refresh until opened."
+    },
+    {
+      "id": "DEB-14",
+      "name": "Disable Explorer Automatic Folder Type Discovery (Faster Folder Open)",
+      "category": "debloat_privacy_tasks",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "Win11Debloat"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell",
+        "name": "FolderType",
+        "expected": "NotSpecified"
+      },
+      "apply_ps": "New-Item -Path 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell' -Name FolderType -Value 'NotSpecified' -Type String",
+      "revert_ps": "Remove-ItemProperty -Path 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell' -Name FolderType -ErrorAction SilentlyContinue",
+      "verify_ps": "(Get-ItemProperty 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell' -EA SilentlyContinue).FolderType",
+      "evidence": "Prevents Explorer from scanning entire Downloads/media folders to guess folder templates (eliminates multi-second green progress-bar lag).",
+      "tradeoff": "Folders default to General Items view instead of auto-switching to Music/Pictures columns."
+    },
+    {
+      "id": "VIS-01",
+      "name": "Enable ClearType Subpixel Font Smoothing",
+      "category": "visual_display_oled",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["PC_Opt_Evolution"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry_multi",
+        "checks": [
+          {"hive": "HKCU", "path": "Control Panel\\Desktop", "name": "FontSmoothing", "expected": "2"},
+          {"hive": "HKCU", "path": "Control Panel\\Desktop", "name": "FontSmoothingType", "expected": 2}
+        ]
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name FontSmoothing -Value '2'; Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name FontSmoothingType -Value 2 -Type DWord; New-Item -Path 'HKCU:\\SOFTWARE\\Microsoft\\Avalon.Graphics\\DISPLAY1' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\SOFTWARE\\Microsoft\\Avalon.Graphics\\DISPLAY1' -Name ClearTypeLevel -Value 100 -Type DWord; Set-ItemProperty -Path 'HKCU:\\SOFTWARE\\Microsoft\\Avalon.Graphics\\DISPLAY1' -Name PixelStructure -Value 1 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name FontSmoothingType -Value 1 -Type DWord",
+      "verify_ps": "Get-ItemProperty 'HKCU:\\Control Panel\\Desktop' | Select-Object FontSmoothing,FontSmoothingType",
+      "evidence": "Fixes jagged/aliased UI typography often broken by 'Best Performance' presets in optimizer packs (WinUtil/ET-Optimizer).",
+      "tradeoff": "None."
+    },
+    {
+      "id": "VIS-02",
+      "name": "Enable Dark Mode (OLED Burn-In Care & Low Eye Strain)",
+      "category": "visual_display_oled",
+      "tier": "tier2",
+      "requires_reboot": false,
+      "sources": ["TechYESCity", "WinUtil", "RyTuneX"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry_multi",
+        "checks": [
+          {"hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "AppsUseLightTheme", "expected": 0},
+          {"hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "SystemUsesLightTheme", "expected": 0}
+        ]
+      },
+      "apply_ps": "$p='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'; Set-ItemProperty -Path $p -Name AppsUseLightTheme -Value 0 -Type DWord; Set-ItemProperty -Path $p -Name SystemUsesLightTheme -Value 0 -Type DWord",
+      "revert_ps": "$p='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'; Set-ItemProperty -Path $p -Name AppsUseLightTheme -Value 1 -Type DWord; Set-ItemProperty -Path $p -Name SystemUsesLightTheme -Value 1 -Type DWord",
+      "verify_ps": "Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize' | Select-Object AppsUseLightTheme,SystemUsesLightTheme",
+      "evidence": "Strongly reduces OLED panel pixel wear and power draw on OLED laptops/monitors (and reduces eye strain on LCDs).",
+      "tradeoff": "Visual preference."
+    },
+    {
+      "id": "VIS-03",
+      "name": "Show File Extensions in File Explorer",
+      "category": "visual_display_oled",
+      "tier": "tier2",
+      "requires_reboot": false,
+      "sources": ["WinUtil", "Win11Debloat", "RyTuneX", "TechYESCity"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "HideFileExt",
+        "expected": 0
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced' -Name HideFileExt -Value 0 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced' -Name HideFileExt -Value 1 -Type DWord",
+      "verify_ps": "(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced').HideFileExt",
+      "evidence": "Improves security hygiene (prevents disguised double-extension executables) and developer productivity.",
+      "tradeoff": "Visual preference."
+    },
+    {
+      "id": "VIS-04",
+      "name": "Enable Smooth Window Drag & Comfortable VisualFX (No Ugly Wireframe Drag)",
+      "category": "visual_display_oled",
+      "tier": "tier1",
+      "requires_reboot": false,
+      "sources": ["PC_Opt_Evolution"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Desktop",
+        "name": "DragFullWindows",
+        "expected": "1"
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name DragFullWindows -Value '1'; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced' -Name ListviewShadow -Value 1 -Type DWord; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced' -Name ListviewAlphaSelect -Value 1 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name DragFullWindows -Value '0'",
+      "verify_ps": "(Get-ItemProperty 'HKCU:\\Control Panel\\Desktop').DragFullWindows",
+      "evidence": "Restores clean full-window dragging and readable desktop icon shadows broken by 'Best Performance' presets at zero real FPS cost on modern GPUs.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "MYTH-01",
+      "name": "[ANTI-MYTH] Forced HPET Timer (bcdedit useplatformclock = Yes)",
+      "category": "anti_myth_detectors",
+      "tier": "blocked_myth",
+      "requires_reboot": true,
+      "sources": ["AtlasOS", "ReviOS", "Jinshi", "PC_Opt_Evolution"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "bcd_useplatformclock_yes",
+        "harmful_when": true
+      },
+      "apply_ps": "bcdedit.exe /deletevalue useplatformclock",
+      "revert_ps": "bcdedit.exe /deletevalue useplatformclock",
+      "verify_ps": "bcdedit.exe /enum '{current}'",
+      "evidence": "Forcing useplatformclock=Yes forces slow motherboard HPET polling instead of invariant CPU TSC, demonstrably lowering FPS by 5-15% and spiking DPC latency. Deleting the override restores optimal TSC.",
+      "tradeoff": "None — deleting this harmful flag restores native Windows TSC timing."
+    },
+    {
+      "id": "MYTH-02",
+      "name": "[ANTI-MYTH] Disabled Dynamic Tick (bcdedit disabledynamictick = Yes)",
+      "category": "anti_myth_detectors",
+      "tier": "blocked_myth",
+      "requires_reboot": true,
+      "sources": ["AtlasOS", "ReviOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "bcd_disabledynamictick_yes",
+        "harmful_when": true
+      },
+      "apply_ps": "bcdedit.exe /deletevalue disabledynamictick",
+      "revert_ps": "bcdedit.exe /deletevalue disabledynamictick",
+      "verify_ps": "bcdedit.exe /enum '{current}'",
+      "evidence": "disabledynamictick is a Microsoft debugging flag that prevents idle tick suppression; it drains laptop batteries rapidly and provides zero real-world FPS gain on modern Windows 10/11.",
+      "tradeoff": "None — removing it restores normal power & tick behavior."
+    },
+    {
+      "id": "MYTH-03",
+      "name": "[ANTI-MYTH] Forced TSCSyncPolicy Enhanced (bcdedit tscsyncpolicy = Enhanced)",
+      "category": "anti_myth_detectors",
+      "tier": "blocked_myth",
+      "requires_reboot": true,
+      "sources": ["AtlasOS", "ReviOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "bcd_tscsyncpolicy_set",
+        "harmful_when": true
+      },
+      "apply_ps": "bcdedit.exe /deletevalue tscsyncpolicy",
+      "revert_ps": "bcdedit.exe /deletevalue tscsyncpolicy",
+      "verify_ps": "bcdedit.exe /enum '{current}'",
+      "evidence": "Legacy Windows 7/8 multi-socket server workaround copied into internet 'FPS packs'; completely unnecessary on modern invariant-TSC CPUs and can cause clock drift.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "MYTH-04",
+      "name": "[ANTI-MYTH] CPU C-States Disabled (IDLEDISABLE = 1)",
+      "category": "anti_myth_detectors",
+      "tier": "blocked_myth",
+      "requires_reboot": false,
+      "sources": ["PC_Opt_Evolution", "AtlasOS", "ReviOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "power_idledisable_ac",
+        "harmful_when": 1
+      },
+      "apply_ps": "powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR 5d76a2ca-e8c0-402f-a133-2158492d58ad 0; powercfg /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR 5d76a2ca-e8c0-402f-a133-2158492d58ad 0; powercfg /setactive SCHEME_CURRENT",
+      "revert_ps": "powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR 5d76a2ca-e8c0-402f-a133-2158492d58ad 0; powercfg /setactive SCHEME_CURRENT",
+      "verify_ps": "powercfg /qh SCHEME_CURRENT SUB_PROCESSOR 5d76a2ca-e8c0-402f-a133-2158492d58ad",
+      "evidence": "Disabling CPU C-States keeps all cores pinned at full idle voltage/heat, actually REDUCING single-core/gaming Turbo Boost headroom (Intel TVB / AMD Precision Boost) and destroying laptop battery life.",
+      "tradeoff": "None — re-enabling C-states restores boost headroom and drops idle temps by 10-20C."
+    },
+    {
+      "id": "MYTH-05",
+      "name": "[ANTI-MYTH] TCP Auto-Tuning Disabled (Caps Download Throughput)",
+      "category": "anti_myth_detectors",
+      "tier": "blocked_myth",
+      "requires_reboot": false,
+      "sources": ["Jinshi", "WinUtil"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "net_tcp_autotuning",
+        "harmful_when": "disabled"
+      },
+      "apply_ps": "netsh.exe int tcp set global autotuninglevel=normal",
+      "revert_ps": "netsh.exe int tcp set global autotuninglevel=normal",
+      "verify_ps": "netsh.exe int tcp show global",
+      "evidence": "Internet 'ping boost' scripts often disable TCP receive window auto-tuning, capping high-speed downloads at ~50-100 Mbps with zero ping improvement.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "MYTH-06",
+      "name": "[ANTI-MYTH] Crash Minidumps Disabled (CrashDumpEnabled = 0)",
+      "category": "anti_myth_detectors",
+      "tier": "blocked_myth",
+      "requires_reboot": true,
+      "sources": ["PC_Opt_Evolution", "ReviOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\CrashControl",
+        "name": "CrashDumpEnabled",
+        "harmful_when": 0
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl' -Name CrashDumpEnabled -Value 3 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl' -Name CrashDumpEnabled -Value 3 -Type DWord",
+      "verify_ps": "(Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl').CrashDumpEnabled",
+      "evidence": "Debloaters often set CrashDumpEnabled=0 for zero performance gain, leaving the PC completely blind during BSOD troubleshooting.",
+      "tradeoff": "None."
+    },
+    {
+      "id": "MYTH-07",
+      "name": "[ANTI-MYTH] MMCSS SystemResponsiveness = 0 Placebo",
+      "category": "anti_myth_detectors",
+      "tier": "blocked_myth",
+      "requires_reboot": false,
+      "sources": ["ReviOS", "AtlasOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+        "name": "SystemResponsiveness",
+        "harmful_when": 0
+      },
+      "apply_ps": "Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile' -Name SystemResponsiveness -Value 10 -Type DWord",
+      "revert_ps": "Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile' -Name SystemResponsiveness -Value 20 -Type DWord",
+      "verify_ps": "(Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile').SystemResponsiveness",
+      "evidence": "Per Microsoft MMCSS documentation, SystemResponsiveness=0 is internally clamped to 10% (valid range 10-100); setting 0 is a classic internet placebo that can confuse audio/video scheduling.",
+      "tradeoff": "None (10 is the genuine minimum supported value)."
+    },
+    {
+      "id": "MYTH-08",
+      "name": "[ANTI-MYTH / CAUTION] DWM MPO Globally Disabled (OverlayTestMode = 5)",
+      "category": "anti_myth_detectors",
+      "tier": "blocked_myth",
+      "requires_reboot": true,
+      "sources": ["PC_Opt_Evolution", "Jinshi"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows\\Dwm",
+        "name": "OverlayTestMode",
+        "harmful_when": 5
+      },
+      "apply_ps": "Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Dwm' -Name OverlayTestMode -ErrorAction SilentlyContinue",
+      "revert_ps": "New-Item -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Dwm' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Dwm' -Name OverlayTestMode -Value 5 -Type DWord",
+      "verify_ps": "(Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Dwm' -Name OverlayTestMode -ErrorAction SilentlyContinue).OverlayTestMode",
+      "evidence": "Empirically proven on high-refresh displays: blindly disabling hardware Multi-Plane Overlay forces DWM software composition and can spike dwm.exe CPU usage 3-4x (e.g. 6% -> 22.7%)! Keep MPO enabled unless actively mitigating confirmed browser/video flicker.",
+      "tradeoff": "Only keep OverlayTestMode=5 if you specifically experience Chromium/Discord flicker on your GPU driver."
+    },
+    {
+      "id": "MYTH-09",
+      "name": "[ANTI-MYTH] Windows Memory Compression Disabled",
+      "category": "anti_myth_detectors",
+      "tier": "blocked_myth",
+      "requires_reboot": false,
+      "sources": ["PC_Opt_Evolution", "AtlasOS"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "memory_compression_enabled",
+        "harmful_when": false
+      },
+      "apply_ps": "Enable-MMAgent -MemoryCompression",
+      "revert_ps": "Enable-MMAgent -MemoryCompression",
+      "verify_ps": "(Get-MMAgent).MemoryCompression",
+      "evidence": "Disabling Memory Compression forces cold RAM pages directly to the slow disk pagefile instead of fast in-RAM compression, causing heavier game/multitasking stutters on 16-32 GB PCs.",
+      "tradeoff": "None (tiny CPU cost only under RAM pressure, far faster than SSD paging)."
+    },
+    {
+      "id": "MYTH-10",
+      "name": "[ANTI-MYTH] System Segoe UI Replaced in FontSubstitutes",
+      "category": "anti_myth_detectors",
+      "tier": "blocked_myth",
+      "requires_reboot": true,
+      "sources": ["PC_Opt_Evolution"],
+      "applies_to": {"os": "any", "form_factor": "any"},
+      "detect": {
+        "kind": "probe",
+        "probe_key": "segoe_ui_hijacked",
+        "harmful_when": true
+      },
+      "apply_ps": "Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\FontSubstitutes' -Name 'Segoe UI' -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\FontSubstitutes' -Name 'MS Shell Dlg' -Value 'Microsoft Sans Serif'; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\FontSubstitutes' -Name 'MS Shell Dlg 2' -Value 'Tahoma'",
+      "revert_ps": "Write-Output 'Restore custom FontSubstitutes from backup .reg file if desired.'",
+      "verify_ps": "Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\FontSubstitutes' | Select-Object 'Segoe UI','MS Shell Dlg','MS Shell Dlg 2'",
+      "evidence": "Custom Windows builds/theme packs frequently hijack Segoe UI in FontSubstitutes, causing blurry text, clipped dialogs, and broken UI alignment.",
+      "tradeoff": "Restores native Microsoft Windows typography."
+    }
+  ]
+}

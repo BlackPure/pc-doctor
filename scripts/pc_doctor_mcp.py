@@ -19,15 +19,18 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from core.backup_apply import apply_plan, create_backup_snapshot, rollback_backup
+from core.driver_advisor import advise_drivers
 from core.events_services import collect_events_services
 from core.hardware_smart import collect_hardware_smart
 from core.invariants import check_system_invariants
 from core.inventory import collect_inventory
 from core.perf_bench import collect_perf_audit, run_benchmark
+from core.stress_profiler import run_stress_profile
+from core.tweak_engine import audit_tweaks
 from core.visual_ui import collect_visual_audit
 
 SERVER_NAME = "pc-doctor-mcp"
-SERVER_VERSION = "1.1.0"
+SERVER_VERSION = "2.0.0"
 _EOF_SENTINEL = object()
 
 TOOLS_SCHEMA: list[dict[str, Any]] = [
@@ -133,6 +136,59 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                         "required": ["label", "code"],
                     },
                 },
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "pc_tweak_audit",
+        "description": (
+            "Read-only universal Windows 10/11 optimization & anti-myth audit against the curated 10-source catalog "
+            "(AtlasOS, ReviOS, WinUtil, Win11Debloat, RyTuneX, ET-Optimizer, Hellzerg Optimizer, BoosterX, PC_Opt_Evolution, technical guides). "
+            "Auto-filters by OS/Desktop-vs-Laptop/CPU/RAM/GPU, returns Tier-1 & Tier-2 recommendations with AST-verified PowerShell steps, "
+            "and actively flags harmful internet myths/placebo tweaks currently present on the PC."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "category_filter": {
+                    "type": "string",
+                    "description": "Optional category filter (e.g. kernel_scheduler, cpu_power, gpu_directx_msi, memory_storage, network_nic, input_usb_hid, debloat_privacy_tasks, visual_display_oled, recovery_diagnostics, anti_myth_detectors).",
+                },
+                "include_already_applied": {"type": "boolean", "default": True},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "pc_driver_advisor",
+        "description": (
+            "Read-only universal WHQL driver advisor: scans PnP devices for missing drivers (ErrCode 28) or outdated (>N years) "
+            "hardware drivers, queries official Microsoft Update Catalog by HardwareID, and returns whitelisted HTTPS windowsupdate.com "
+            "WHQL .cab URLs plus signed Phase 2 install templates."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "online_lookup": {"type": "boolean", "default": True},
+                "stale_years": {"type": "integer", "minimum": 1, "maximum": 15, "default": 3},
+                "max_lookups": {"type": "integer", "minimum": 0, "maximum": 12, "default": 6},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "pc_stress_profile",
+        "description": (
+            "Controlled short (4-30s) read-only load profiler across multi-core CPU compute, temp SSD sequential + 4K fsync flush latency, "
+            "live DPC/Interrupt/Processor Performance counters, and live NVIDIA GPU temperature/power/clocks/PCIe link width & gen under load."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "duration_sec": {"type": "integer", "minimum": 4, "maximum": 30, "default": 12},
+                "cpu_threads": {"type": "integer", "minimum": 1, "maximum": 128},
+                "include_ssd_test": {"type": "boolean", "default": True},
             },
             "additionalProperties": False,
         },
@@ -265,6 +321,26 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         return check_system_invariants(
             ps_snippets=snippets or None,
             strict_service_presence=bool(args.get("strict_service_presence", False)),
+        )
+
+    if name == "pc_tweak_audit":
+        return audit_tweaks(
+            category_filter=args.get("category_filter"),
+            include_already_applied=bool(args.get("include_already_applied", True)),
+        )
+
+    if name == "pc_driver_advisor":
+        return advise_drivers(
+            online_lookup=bool(args.get("online_lookup", True)),
+            stale_years=int(args.get("stale_years", 3)),
+            max_lookups=int(args.get("max_lookups", 6)),
+        )
+
+    if name == "pc_stress_profile":
+        return run_stress_profile(
+            duration_sec=int(args.get("duration_sec", 12)),
+            cpu_threads=args.get("cpu_threads"),
+            include_ssd_test=bool(args.get("include_ssd_test", True)),
         )
 
     if name == "pc_backup_snapshot":

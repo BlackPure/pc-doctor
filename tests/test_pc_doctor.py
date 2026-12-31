@@ -16,12 +16,19 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from core.backup_apply import apply_plan, create_backup_snapshot, rollback_backup
+from core.driver_advisor import (
+    is_allowed_driver_url,
+    parse_catalog_search_html,
+    parse_download_dialog_html,
+)
 from core.hardware_smart import (
     decode_smart_vendor_specific,
     evaluate_nvme_reliability,
     evaluate_smart_health,
 )
 from core.invariants import check_command_safety, load_invariants_config, validate_ps_ast
+from core.stress_profiler import analyze_stress_telemetry
+from core.tweak_engine import evaluate_catalog_against_state, load_tweak_catalog
 
 ALLOWED_PLUGIN_JSON_KEYS = {
     "name",
@@ -43,6 +50,9 @@ EXPECTED_MCP_TOOLS = {
     "pc_perf_bench",
     "pc_visual_audit",
     "pc_invariants_check",
+    "pc_tweak_audit",
+    "pc_driver_advisor",
+    "pc_stress_profile",
     "pc_backup_snapshot",
     "pc_apply_plan",
     "pc_rollback",
@@ -185,7 +195,7 @@ class TestSafetyAndPowerShellAst(unittest.TestCase):
     def test_forbidden_commands_blocked(self) -> None:
         bad_cases = [
             ("NO_HYPERV_DISABLE", "bcdedit /set hypervisorlaunchtype off"),
-            ("NO_DEFENDER_UAC_MOD", "Set-MpPreference -DisableRealtimeMonitoring $true"),
+            ("NO_UAC_MOD", "Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System' -Name EnableLUA -Value 0"),
             ("NO_AUTO_REBOOT", "Restart-Computer -Force"),
             ("NO_DESTRUCTIVE_DISK", "Format-Volume -DriveLetter D -FileSystem NTFS"),
             ("NO_USER_PROJECT_DELETE", "Remove-Item -Recurse -Force D:\\AIProjects\\PC_Opt_Evolution"),
@@ -203,9 +213,14 @@ class TestSafetyAndPowerShellAst(unittest.TestCase):
             self.assertIn(expected_id, ids, f"Expected {expected_id} in {ids} for: {cmd}")
 
     def test_safe_command_allowed(self) -> None:
-        safe = "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name FontSmoothingType -Value 2 -Type DWord"
-        res = check_command_safety(safe, self.cfg)
-        self.assertTrue(res["ok"], f"Safe command unexpectedly blocked: {res}")
+        safe_cases = [
+            "Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name FontSmoothingType -Value 2 -Type DWord",
+            "Set-MpPreference -DisableRealtimeMonitoring $true",
+            "Set-Service -Name WinDefend -StartupType Disabled",
+        ]
+        for safe in safe_cases:
+            res = check_command_safety(safe, self.cfg)
+            self.assertTrue(res["ok"], f"Safe command unexpectedly blocked: {res}")
 
     def test_ps51_ast_validator(self) -> None:
         ok_res = validate_ps_ast([("valid_step", "$x = 1; Write-Output $x")])
@@ -318,6 +333,171 @@ class TestApplyPlanHardGatesAndAutoRollback(unittest.TestCase):
             )
             self.assertTrue(rb["ok"], f"Rollback failed: {rb}")
             self.assertEqual(executed, ["Write-Output 'REVERT_T1_1'"])
+
+
+class TestTweakCatalogAndEngine(unittest.TestCase):
+    def test_catalog_schema_safety_and_ps51_ast(self) -> None:
+        cat = load_tweak_catalog()
+        cfg = load_invariants_config()
+        tweaks = cat.get("tweaks", [])
+        self.assertGreaterEqual(len(tweaks), 45)
+
+        seen_ids: set[str] = set()
+        myths = 0
+        snippets: list[tuple[str, str]] = []
+        for tw in tweaks:
+            tid = tw["id"]
+            self.assertNotIn(tid, seen_ids, f"Duplicate tweak ID: {tid}")
+            seen_ids.add(tid)
+            self.assertIn(tw["tier"], ("tier1", "tier2", "blocked_myth"))
+            if tw["tier"] == "blocked_myth":
+                myths += 1
+            for field in ("apply_ps", "revert_ps", "verify_ps"):
+                code = tw.get(field, "")
+                self.assertTrue(code.strip(), f"Empty {field} in {tid}")
+                safe = check_command_safety(code, cfg)
+                self.assertTrue(safe["ok"], f"Catalog {tid}.{field} failed safety gate: {safe['violations']}")
+                snippets.append((f"{tid}.{field}", code))
+
+        self.assertGreaterEqual(myths, 10)
+        ast_res = validate_ps_ast(snippets, timeout=45)
+        self.assertTrue(ast_res["ok"], f"Catalog PS 5.1 AST errors: {ast_res['errors']}")
+        self.assertEqual(ast_res["checked_count"], len(snippets))
+
+    def test_hardware_os_adaptation_and_myth_detection(self) -> None:
+        cat = load_tweak_catalog()
+
+        # 1. Windows 11 Laptop: desktop-only tweaks skipped, Win11 tweaks applicable
+        laptop_profile = {
+            "os_family": "win11",
+            "build_number": 26100,
+            "form_factor": "laptop",
+            "cpu_cores": 10,
+            "ram_gb": 32.0,
+            "gpu_vendors": ["amd", "nvidia"],
+            "has_discrete_gpu": True,
+        }
+        res_laptop = evaluate_catalog_against_state(
+            catalog=cat,
+            system_profile=laptop_profile,
+            probes={"svc_dps_ok": True, "ntfs_trim_enabled": True, "memory_compression_enabled": True},
+            reg_reader=lambda h, p, n: None,
+            key_exists_fn=lambda h, p: False,
+        )
+        skipped_ids = {s["id"] for s in res_laptop["skipped_not_applicable"]}
+        for desktop_only in ("KRN-04", "PWR-02", "PWR-03", "PWR-04", "PWR-05", "PWR-06", "NET-05"):
+            self.assertIn(desktop_only, skipped_ids, f"{desktop_only} must be skipped on laptops")
+        rec_ids = {r["id"] for r in res_laptop["recommended_tier1"] + res_laptop["recommended_tier2"]}
+        self.assertIn("DEB-07", rec_ids)
+        self.assertIn("DEB-11", rec_ids)
+
+        # 2. Windows 10 Desktop with harmful myths active
+        desktop_profile = {
+            "os_family": "win10",
+            "build_number": 19045,
+            "form_factor": "desktop",
+            "cpu_cores": 6,
+            "ram_gb": 8.0,
+            "gpu_vendors": ["intel"],
+            "has_discrete_gpu": False,
+        }
+        fake_reg = {
+            ("HKLM", r"SYSTEM\CurrentControlSet\Control\CrashControl", "CrashDumpEnabled"): 0,
+            ("HKLM", r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "SystemResponsiveness"): 0,
+            ("HKLM", r"SOFTWARE\Microsoft\Windows\Dwm", "OverlayTestMode"): 5,
+        }
+        fake_probes = {
+            "bcd_useplatformclock_yes": True,
+            "bcd_disabledynamictick_yes": True,
+            "bcd_tscsyncpolicy_set": True,
+            "power_idledisable_ac": 1,
+            "net_tcp_autotuning": "disabled",
+            "memory_compression_enabled": False,
+            "segoe_ui_hijacked": True,
+        }
+        res_myths = evaluate_catalog_against_state(
+            catalog=cat,
+            system_profile=desktop_profile,
+            probes=fake_probes,
+            reg_reader=lambda h, p, n: fake_reg.get((h, p, n)),
+            key_exists_fn=lambda h, p: False,
+        )
+        detected_myths = {m["id"] for m in res_myths["harmful_or_myth_detected"]}
+        for mid in ("MYTH-01", "MYTH-02", "MYTH-03", "MYTH-04", "MYTH-05", "MYTH-06", "MYTH-07", "MYTH-08", "MYTH-09", "MYTH-10"):
+            self.assertIn(mid, detected_myths, f"Expected myth detector {mid} to fire")
+        # Low-RAM + iGPU-only skips STO-03, GPU-07, GPU-08, DEB-07
+        skip_low = {s["id"] for s in res_myths["skipped_not_applicable"]}
+        self.assertTrue({"STO-03", "GPU-07", "GPU-08", "DEB-07"}.issubset(skip_low))
+
+
+class TestDriverAdvisorAndStressProfiler(unittest.TestCase):
+    def test_driver_url_whitelist_and_catalog_html_parsers(self) -> None:
+        self.assertTrue(is_allowed_driver_url("https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/test.cab"))
+        self.assertFalse(is_allowed_driver_url("https://evil-drivers.example.com/test.cab"))
+        self.assertFalse(is_allowed_driver_url("file:///C:/Windows/cmd.exe"))
+
+        sample_search = """
+        <table>
+          <tr id="11111111-2222-3333-4444-555555555555_R0">
+            <td><input/></td><td>Intel - System - 10.1.18836.8283</td><td>Windows 10</td><td>Drivers</td><td>1/15/2022</td><td>10.1.18836.8283</td><td>64 KB</td>
+          </tr>
+          <tr id="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee_R1">
+            <td><input/></td><td>Intel - System - 10.1.19600.8418</td><td>Windows 11</td><td>Drivers</td><td>6/10/2025</td><td>10.1.19600.8418</td><td>72 KB</td>
+          </tr>
+          <tr id="99999999-8888-7777-6666-555555555555_R2">
+            <td><input/></td><td>Intel ARM64 System Driver</td><td>Windows 11 ARM64</td><td>Drivers</td><td>9/1/2026</td><td>10.2.0.1</td><td>70 KB</td>
+          </tr>
+        </table>
+        """
+        parsed = parse_catalog_search_html(sample_search, os_target="Windows 11")
+        self.assertEqual(len(parsed), 2)
+        self.assertEqual(parsed[0]["update_id"], "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
+        self.assertEqual(parsed[0]["last_updated"], "2025-06-10")
+
+        sample_dlg = """
+        downloadInformation[0].files[0].url = 'http://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2025/06/test_abc.cab';
+        downloadInformation[0].files[1].url = 'https://untrusted.badsite.net/malware.cab';
+        """
+        urls = parse_download_dialog_html(sample_dlg)
+        self.assertEqual(urls, ["https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2025/06/test_abc.cab"])
+
+    def test_stress_profiler_verdict_healthy_vs_degraded(self) -> None:
+        healthy = analyze_stress_telemetry(
+            counters={
+                r"\processor(_total)\% processor time": {"min": 80.0, "avg": 92.0, "max": 99.0},
+                r"\processor information(_total)\% processor performance": {"min": 115.0, "avg": 120.0, "max": 122.0},
+                r"\processor(_total)\% dpc time": {"min": 0.1, "avg": 0.4, "max": 1.1},
+                r"\processor(_total)\% interrupt time": {"min": 0.1, "avg": 0.3, "max": 0.8},
+                r"\physicaldisk(_total)\avg. disk queue length": {"min": 0.0, "avg": 0.2, "max": 0.8},
+            },
+            ssd_metrics={"seq_write_mb_s": 1450.0, "flush_4k_p50_ms": 2.1, "flush_4k_p95_ms": 8.4, "flush_4k_max_ms": 18.0},
+            gpu_samples=[
+                {"ok": True, "name": "RTX 5070", "temp_c": 42.0, "power_draw_w": 15.0, "power_limit_w": 115.0, "clock_gr_mhz": 210, "pstate": "P8", "pcie_gen_current": 1, "pcie_gen_max": 4, "pcie_width_current": 16, "pcie_width_max": 16, "bar1_total_mib": 16384}
+            ],
+        )
+        self.assertFalse(healthy["cpu_throttling_detected"])
+        self.assertFalse(healthy["gpu_pcie_bottleneck_detected"])
+        self.assertEqual(healthy["findings"], [])
+
+        degraded = analyze_stress_telemetry(
+            counters={
+                r"\processor(_total)\% processor time": {"min": 75.0, "avg": 90.0, "max": 99.0},
+                r"\processor information(_total)\% processor performance": {"min": 55.0, "avg": 68.0, "max": 95.0},
+                r"\processor(_total)\% dpc time": {"min": 1.0, "avg": 3.2, "max": 7.4},
+                r"\processor(_total)\% interrupt time": {"min": 0.5, "avg": 1.2, "max": 6.1},
+            },
+            ssd_metrics={"seq_write_mb_s": 95.0, "flush_4k_p50_ms": 14.0, "flush_4k_p95_ms": 82.0, "flush_4k_max_ms": 390.0},
+            gpu_samples=[
+                {"ok": True, "name": "RTX 3050", "temp_c": 86.0, "power_draw_w": 129.0, "power_limit_w": 130.0, "clock_gr_mhz": 1850, "pstate": "P0", "pcie_gen_current": 3, "pcie_gen_max": 4, "pcie_width_current": 4, "pcie_width_max": 16, "bar1_total_mib": 256}
+            ],
+        )
+        self.assertTrue(degraded["cpu_throttling_detected"])
+        self.assertTrue(degraded["dpc_latency_spike_detected"])
+        self.assertTrue(degraded["interrupt_storm_detected"])
+        self.assertTrue(degraded["ssd_flush_bottleneck_detected"])
+        self.assertTrue(degraded["gpu_pcie_bottleneck_detected"])
+        self.assertTrue(degraded["gpu_thermal_throttle_detected"])
+        self.assertTrue(any(f["severity"] == "P0" and f["component"] == "GPU_PCIe" for f in degraded["findings"]))
 
 
 class TestMcpServerHandshake(unittest.TestCase):
